@@ -34,7 +34,7 @@ export default function CheckoutPage() {
     setError(null);
 
     try {
-      // 1. Get cafe by slug
+      // 1. Resolve slug → cafeId (read-only, safe with anon key)
       const { data: cafe, error: cafeError } = await supabase
         .from('cafes')
         .select('id')
@@ -43,61 +43,32 @@ export default function CheckoutPage() {
 
       if (cafeError || !cafe) throw new Error('Không tìm thấy quán');
 
-      // 2. UPSERT customer by phone
-      const { data: existingCustomer } = await supabase
-        .from('customers')
-        .select('id')
-        .eq('phone', phone.trim())
-        .single();
+      // 2. Call create-order Edge Function (server handles everything)
+      const { data, error: fnError } = await supabase.functions.invoke('create-order', {
+        body: {
+          name: name.trim(),
+          phone: phone.trim(),
+          cafeId: cafe.id,
+          tableNumber: tableNumber.trim(),
+          items: items.map((item) => ({
+            menuItemId: item.menu_item_id,
+            quantity: item.quantity,
+          })),
+          note: note.trim() || undefined,
+        },
+      });
 
-      let customerId: string;
+      if (fnError) throw new Error('Đặt hàng thất bại');
 
-      if (existingCustomer) {
-        customerId = existingCustomer.id;
-      } else {
-        const { data: newCustomer, error: customerError } = await supabase
-          .from('customers')
-          .insert({ name: name.trim(), phone: phone.trim() })
-          .select('id')
-          .single();
+      const result = data as { success: boolean; orderId?: string; error?: string };
 
-        if (customerError || !newCustomer) throw new Error('Tạo khách hàng thất bại');
-        customerId = newCustomer.id;
+      if (!result.success) {
+        throw new Error(result.error || 'Đặt hàng thất bại');
       }
 
-      // 3. Insert order
-      const { data: order, error: orderError } = await supabase
-        .from('orders')
-        .insert({
-          cafe_id: cafe.id,
-          customer_id: customerId,
-          table_number: tableNumber.trim(),
-          total_amount: totalPrice,
-          status: 'PENDING',
-          note: note.trim() || null,
-        })
-        .select('id')
-        .single();
-
-      if (orderError || !order) throw new Error('Tạo đơn hàng thất bại');
-
-      // 4. Insert order items
-      const orderItems = items.map((item) => ({
-        order_id: order.id,
-        menu_item_id: item.menu_item_id,
-        quantity: item.quantity,
-        price: item.price,
-      }));
-
-      const { error: itemsError } = await supabase
-        .from('order_items')
-        .insert(orderItems);
-
-      if (itemsError) throw new Error('Lưu món thất bại');
-
-      // 5. Success — clear cart and redirect
+      // 3. Success — clear cart and redirect
       clearCart();
-      router.push(`/cafe/${slug}/success?order=${order.id}`);
+      router.push(`/cafe/${slug}/success?order=${result.orderId}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Đã có lỗi xảy ra');
       setSubmitting(false);

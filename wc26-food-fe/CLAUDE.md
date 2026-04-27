@@ -109,16 +109,42 @@ created_at
 
 Technical Constraints:
 - Using Next.js (App Router)
-- Using Supabase (no backend yet)
-- Direct DB access from frontend (temporary MVP)
-- NO Edge Functions yet (will be imlement later)
+- Using Supabase as DB + backend
+- Supabase Edge Functions (Deno + TypeScript) for server-side logic
+- Frontend calls Edge Functions directly (no traditional backend)
 - Do not over-engineer
+
+
+Edge Functions (supabase/functions/):
+
+Runtime: Deno — each function has its own deno.json import map.
+Config: supabase/config.toml (verify_jwt = false for public access).
+Env vars available at runtime: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.
+
+1. create-order
+   - POST { name, phone, cafeId, tableNumber, items: [{ menuItemId, quantity }], note? }
+   - Validates input (phone required, items non-empty, quantity > 0)
+   - Finds or creates customer by phone
+   - Fetches menu_items from DB — NEVER trusts frontend prices
+   - Validates all items exist and status = ACTIVE
+   - Calculates total_amount server-side
+   - Inserts order + order_items (batch)
+   - Rollback: deletes order if order_items insert fails
+   - Returns { success, orderId, totalAmount }
+
+2. track-qr-scan
+   - POST { cafeId }
+   - Inserts into qr_scan (customer_id = null)
+   - Non-blocking: never throws, always returns { success: true }
+   - Minimal logic, no heavy validation
 
 
 Important Notes:
 - Do NOT redesign database
 - Do NOT add new fields
 - Work with current schema only
+- Do NOT trust frontend data (prices, totals)
+- Use service-role client in Edge Functions for DB access
 
 Output Expectation:
 - Clean Next.js pages

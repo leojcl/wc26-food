@@ -36,6 +36,11 @@ export default function CafeMenuPage() {
 
       setCafe(cafeData);
 
+      // Track QR scan — fire-and-forget, never blocks UI
+      supabase.functions.invoke('track-qr-scan', {
+        body: { cafeId: cafeData.id },
+      }).catch(() => {});
+
       const { data: items, error: itemsError } = await supabase
         .from('menu_items')
         .select('*')
