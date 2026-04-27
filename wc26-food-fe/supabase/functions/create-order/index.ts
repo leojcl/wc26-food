@@ -31,7 +31,6 @@ function jsonResponse(
   })
 }
 
-// @ts-ignore
 Deno.serve(async (req: Request) => {
   // CORS preflight
   if (req.method === "OPTIONS") {

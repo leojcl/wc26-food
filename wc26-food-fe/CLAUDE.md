@@ -139,12 +139,33 @@ Env vars available at runtime: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.
    - Minimal logic, no heavy validation
 
 
+Dashboard Pages:
+
+4. Admin Order Management (/admin):
+   - View all orders with customer info, phone (clickable tel:), table, cafe, items summary
+   - Revenue summary card (confirmed orders only)
+   - Pending/confirmed count cards
+   - "Confirm Order" button for PENDING orders → updates status to CONFIRMED
+   - Manual refresh button (no real-time)
+   - Supabase query: orders joined with customers, cafes, order_items → menu_items
+   - No auth, no pagination (MVP)
+
+5. Cafe Owner Dashboard (/cafe-dashboard?cafeId=xxx):
+   - Reads cafeId from URL query param
+   - Timeframe: last 7 days
+   - Metrics cards: QR scans count, confirmed orders count, total revenue, conversion rate
+   - Recent 5 confirmed orders list
+   - Manual refresh button (no real-time)
+   - Supabase queries: qr_scan count, orders aggregation, orders with customers join
+
+
 Important Notes:
 - Do NOT redesign database
 - Do NOT add new fields
 - Work with current schema only
 - Do NOT trust frontend data (prices, totals)
 - Use service-role client in Edge Functions for DB access
+- Dashboard pages use anon key (read-only + status updates)
 
 Output Expectation:
 - Clean Next.js pages
