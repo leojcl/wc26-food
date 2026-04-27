@@ -1,0 +1,127 @@
+@AGENTS.md
+You are an expert Next.js (App Router), TypeScript, Tailwind CSS, and Supabase developer.
+We are building a lightning-fast, mobile-first MVP: A QR-code based ordering food  system for cafes to capitalize on the upcoming FIFA WC 2026
+
+- Scan QR -> view menu ->  order food -> checkout -> enter info
+- UI must be modern, clean, and optimized for mobile usage
+- Focus on speed, simplicity, and usability
+
+UI/UX Design:
+
+- Mobile-First Paradigm: 99% of users will access this via scanning a QR code on their phones. The UI MUST be optimized for mobile screens (touch-friendly buttons, bottom sheets for cart, legible typography).
+
+- Aesthetic: Modern, clean, high-conversion. Use a subtle sports/energy vibe (it's for a football tournament season) but keep the food ordering experience appetizing.
+
+- UI must look GOOD
+
+- UX must be SMOOTH
+
+- Code must be CLEAN
+
+Extra Guidance:
+- Think like a food ordering app designer
+- User is standing in a cafe → must order fast
+- Avoid unnecessary steps
+
+
+Product Context
+
+This is an MVP product with the following flows:
+
+1. Menu Page:
+- Fetch cafe details via slug.
+
+- Fetch menu_items where status is 'ACTIVE'.
+
+- Display items in a clean grid/list with "Add to Cart" buttons.
+
+- Each item:
+  image
+  name
+  price
+  add button
+
+2. Cart / Order Page:
+- Use Zustand to create a useCartStore.
+
+- Store: menu_item_id, name, price, quantity.
+
+- Implement floating bottom bar summarizing cart total and a "Checkout" button.
+
+3. Checkout Flow:
+
+- Form asking for: name, phone, table_number, note.
+
+Transaction Logic (Sequential Supabase Inserts):
+
+- UPSERT/Check if phone exists in customers. If not, insert and get customer_id.
+
+- Insert into orders (with cafe_id, customer_id, table_number, total_amount, note) and get order_id.
+
+- Iterate cart items and insert multiple rows into order_items.
+
+- Show a beautiful Success Screen post-checkout.
+
+
+Database Schema (Supabase)
+
+You MUST strictly follow this schema:
+
+cafes:
+id (uuid)
+name
+slug
+location
+revenue_share
+created_at
+customers:
+id
+name
+phone
+created_at
+menu_items:
+id
+name
+price
+image_url
+status
+orders:
+id
+cafe_id
+customer_id
+table_number
+total_amount
+status
+note
+created_at
+order_items:
+id
+order_id
+menu_item_id
+quantity
+price
+qr_scan:
+id
+cafe_id
+customer_id
+created_at
+
+
+Technical Constraints:
+- Using Next.js (App Router)
+- Using Supabase (no backend yet)
+- Direct DB access from frontend (temporary MVP)
+- NO Edge Functions yet (will be imlement later)
+- Do not over-engineer
+
+
+Important Notes:
+- Do NOT redesign database
+- Do NOT add new fields
+- Work with current schema only
+
+Output Expectation:
+- Clean Next.js pages
+- Reusable components
+- Beautiful UI
+- Production-like structure
