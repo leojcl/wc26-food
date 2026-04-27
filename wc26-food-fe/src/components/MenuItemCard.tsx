@@ -42,7 +42,7 @@ export default function MenuItemCard({ item }: MenuItemCardProps) {
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center text-muted text-sm">
-            No image
+            Chưa có ảnh
           </div>
         )}
       </div>
@@ -60,7 +60,7 @@ export default function MenuItemCard({ item }: MenuItemCardProps) {
             <button
               onClick={handleAdd}
               className="flex items-center justify-center w-9 h-9 rounded-full bg-accent text-white active:scale-95 transition-transform"
-              aria-label={`Add ${item.name} to cart`}
+              aria-label={`Thêm ${item.name} vào giỏ`}
             >
               <Plus size={18} strokeWidth={2.5} />
             </button>
@@ -69,7 +69,7 @@ export default function MenuItemCard({ item }: MenuItemCardProps) {
               <button
                 onClick={handleDecrease}
                 className="flex items-center justify-center w-8 h-8 rounded-full bg-gray-100 text-foreground active:scale-95 transition-transform"
-                aria-label="Decrease quantity"
+                aria-label="Giảm số lượng"
               >
                 <Minus size={16} strokeWidth={2.5} />
               </button>
@@ -77,7 +77,7 @@ export default function MenuItemCard({ item }: MenuItemCardProps) {
               <button
                 onClick={handleAdd}
                 className="flex items-center justify-center w-8 h-8 rounded-full bg-accent text-white active:scale-95 transition-transform"
-                aria-label="Increase quantity"
+                aria-label="Tăng số lượng"
               >
                 <Plus size={16} strokeWidth={2.5} />
               </button>

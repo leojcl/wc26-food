@@ -28,7 +28,7 @@ export default function CartBar() {
               {totalItems}
             </span>
           </div>
-          <span className="font-semibold text-base">View Cart</span>
+          <span className="font-semibold text-base">Xem Giỏ Hàng</span>
         </div>
         <span className="font-bold text-lg">
           {totalPrice.toLocaleString()}đ

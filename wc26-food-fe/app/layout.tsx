@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "WC26 Food | Order Fast, Watch More",
-  description: "QR-code based food ordering for FIFA World Cup 2026 cafes",
+  title: "WC26 Food | Gọi Món Nhanh, Cháy Cùng Bóng Đá",
+  description: "Đặt đồ ăn qua QR code tại quán cà phê mùa World Cup 2026",
 };
 
 export const viewport: Viewport = {
@@ -31,7 +31,7 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="en"
+      lang="vi"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-dvh flex flex-col bg-background text-foreground">

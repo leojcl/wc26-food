@@ -29,7 +29,7 @@ export default function CafeMenuPage() {
         .single();
 
       if (cafeError || !cafeData) {
-        setError('Cafe not found');
+        setError('Không tìm thấy quán');
         setLoading(false);
         return;
       }
@@ -42,7 +42,7 @@ export default function CafeMenuPage() {
         .eq('status', 'ACTIVE');
 
       if (itemsError) {
-        setError('Failed to load menu');
+        setError('Tải thực đơn thất bại');
         setLoading(false);
         return;
       }
@@ -66,8 +66,8 @@ export default function CafeMenuPage() {
     return (
       <div className="flex flex-1 flex-col items-center justify-center min-h-dvh px-6 text-center">
         <div className="text-6xl mb-4">😕</div>
-        <h1 className="text-xl font-bold mb-2">Oops!</h1>
-        <p className="text-muted">{error || 'Something went wrong'}</p>
+        <h1 className="text-xl font-bold mb-2">Ối!</h1>
+        <p className="text-muted">{error || 'Đã có lỗi xảy ra'}</p>
       </div>
     );
   }
@@ -79,7 +79,7 @@ export default function CafeMenuPage() {
         <div className="max-w-lg mx-auto">
           <div className="flex items-center gap-1.5 text-green-100 text-xs font-medium mb-1">
             <span>⚽</span>
-            <span>FIFA WC 2026 Partner Cafe</span>
+            <span>Quán đối tác FIFA WC 2026</span>
           </div>
           <h1 className="text-2xl font-bold tracking-tight">{cafe.name}</h1>
           {cafe.location && (
@@ -93,11 +93,11 @@ export default function CafeMenuPage() {
 
       {/* Menu */}
       <div className="flex-1 px-4 py-5 max-w-lg mx-auto w-full">
-        <h2 className="text-lg font-bold mb-4">Menu</h2>
+        <h2 className="text-lg font-bold mb-4">Thực Đơn 🔥</h2>
 
         {menuItems.length === 0 ? (
           <div className="text-center py-12 text-muted">
-            <p className="text-lg">No items available right now</p>
+            <p className="text-lg">Hiện chưa có món nào, quay lại sau nha!</p>
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-3">

@@ -26,7 +26,7 @@ export default function CheckoutPage() {
     e.preventDefault();
     if (items.length === 0) return;
     if (!name.trim() || !phone.trim() || !tableNumber.trim()) {
-      setError('Please fill in all required fields');
+      setError('Vui lòng điền đầy đủ thông tin bắt buộc nha!');
       return;
     }
 
@@ -41,7 +41,7 @@ export default function CheckoutPage() {
         .eq('slug', slug)
         .single();
 
-      if (cafeError || !cafe) throw new Error('Cafe not found');
+      if (cafeError || !cafe) throw new Error('Không tìm thấy quán');
 
       // 2. UPSERT customer by phone
       const { data: existingCustomer } = await supabase
@@ -61,7 +61,7 @@ export default function CheckoutPage() {
           .select('id')
           .single();
 
-        if (customerError || !newCustomer) throw new Error('Failed to create customer');
+        if (customerError || !newCustomer) throw new Error('Tạo khách hàng thất bại');
         customerId = newCustomer.id;
       }
 
@@ -79,7 +79,7 @@ export default function CheckoutPage() {
         .select('id')
         .single();
 
-      if (orderError || !order) throw new Error('Failed to create order');
+      if (orderError || !order) throw new Error('Tạo đơn hàng thất bại');
 
       // 4. Insert order items
       const orderItems = items.map((item) => ({
@@ -93,13 +93,13 @@ export default function CheckoutPage() {
         .from('order_items')
         .insert(orderItems);
 
-      if (itemsError) throw new Error('Failed to save order items');
+      if (itemsError) throw new Error('Lưu món thất bại');
 
       // 5. Success — clear cart and redirect
       clearCart();
       router.push(`/cafe/${slug}/success?order=${order.id}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong');
+      setError(err instanceof Error ? err.message : 'Đã có lỗi xảy ra');
       setSubmitting(false);
     }
   };
@@ -108,13 +108,13 @@ export default function CheckoutPage() {
     return (
       <div className="flex flex-col items-center justify-center min-h-dvh px-6 text-center">
         <div className="text-6xl mb-4">🛒</div>
-        <h1 className="text-xl font-bold mb-2">Your cart is empty</h1>
-        <p className="text-muted mb-6">Add some items from the menu first</p>
+        <h1 className="text-xl font-bold mb-2">Giỏ hàng trống trơn!</h1>
+        <p className="text-muted mb-6">Thêm món từ thực đơn trước nha</p>
         <button
           onClick={() => router.push(`/cafe/${slug}`)}
           className="bg-accent text-white font-semibold px-6 py-3 rounded-xl active:scale-95 transition-transform"
         >
-          Back to Menu
+          Quay Lại Thực Đơn
         </button>
       </div>
     );
@@ -127,11 +127,11 @@ export default function CheckoutPage() {
         <button
           onClick={() => router.back()}
           className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-gray-100 transition-colors"
-          aria-label="Go back"
+          aria-label="Quay lại"
         >
           <ArrowLeft size={20} />
         </button>
-        <h1 className="text-lg font-bold">Checkout</h1>
+        <h1 className="text-lg font-bold">Thanh Toán ⚽</h1>
       </div>
 
       <form onSubmit={handleSubmit} className="flex flex-col flex-1">
@@ -139,7 +139,7 @@ export default function CheckoutPage() {
           {/* Cart Items */}
           <section>
             <h2 className="text-sm font-semibold text-muted uppercase tracking-wider mb-3">
-              Your Order
+              Đơn của bạn
             </h2>
             <div className="space-y-3">
               {items.map((item) => (
@@ -188,26 +188,26 @@ export default function CheckoutPage() {
           {/* Customer Info Form */}
           <section>
             <h2 className="text-sm font-semibold text-muted uppercase tracking-wider mb-3">
-              Your Info
+              Thông tin của bạn
             </h2>
             <div className="space-y-3">
               <div>
                 <label htmlFor="name" className="block text-sm font-medium mb-1">
-                  Name <span className="text-red-500">*</span>
+                  Tên <span className="text-red-500">*</span>
                 </label>
                 <input
                   id="name"
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Your name"
+                  placeholder="VD: Nguyễn Văn A"
                   required
                   className="w-full px-4 py-3 rounded-xl border border-border bg-surface text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent transition-colors"
                 />
               </div>
               <div>
                 <label htmlFor="phone" className="block text-sm font-medium mb-1">
-                  Phone <span className="text-red-500">*</span>
+                  Số điện thoại <span className="text-red-500">*</span>
                 </label>
                 <input
                   id="phone"
@@ -221,27 +221,27 @@ export default function CheckoutPage() {
               </div>
               <div>
                 <label htmlFor="table" className="block text-sm font-medium mb-1">
-                  Table Number <span className="text-red-500">*</span>
+                  Số bàn <span className="text-red-500">*</span>
                 </label>
                 <input
                   id="table"
                   type="text"
                   value={tableNumber}
                   onChange={(e) => setTableNumber(e.target.value)}
-                  placeholder="e.g. 5"
+                  placeholder="VD: 5"
                   required
                   className="w-full px-4 py-3 rounded-xl border border-border bg-surface text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent transition-colors"
                 />
               </div>
               <div>
                 <label htmlFor="note" className="block text-sm font-medium mb-1">
-                  Note <span className="text-muted text-xs">(optional)</span>
+                  Ghi chú <span className="text-muted text-xs">(tuỳ chọn)</span>
                 </label>
                 <textarea
                   id="note"
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
-                  placeholder="Any special requests..."
+                  placeholder="Yêu cầu đặc biệt, Không cay, không rau..."
                   rows={2}
                   className="w-full px-4 py-3 rounded-xl border border-border bg-surface text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent transition-colors resize-none"
                 />
@@ -260,7 +260,7 @@ export default function CheckoutPage() {
         <div className="sticky bottom-0 bg-surface border-t border-border px-4 py-4">
           <div className="max-w-lg mx-auto">
             <div className="flex justify-between items-center mb-3">
-              <span className="text-muted text-sm font-medium">Total</span>
+              <span className="text-muted text-sm font-medium">Tổng cộng</span>
               <span className="text-xl font-bold text-accent">
                 {totalPrice.toLocaleString()}đ
               </span>
@@ -273,10 +273,10 @@ export default function CheckoutPage() {
               {submitting ? (
                 <>
                   <Loader2 size={18} className="animate-spin" />
-                  Placing Order...
+                  Đang đặt món...
                 </>
               ) : (
-                'Place Order'
+                'Đặt Món Ngay 🚀'
               )}
             </button>
           </div>

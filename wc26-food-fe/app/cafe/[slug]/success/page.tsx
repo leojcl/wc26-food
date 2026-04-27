@@ -21,14 +21,14 @@ function SuccessContent() {
           </div>
         </div>
 
-        <h1 className="text-2xl font-bold mb-2">Order Placed! 🎉</h1>
+        <h1 className="text-2xl font-bold mb-2">Đặt Món Thành Công! 🎉</h1>
         <p className="text-muted text-base mb-2">
-          Your order is being prepared. Sit back and enjoy the match!
+          Đơn đang được chuẩn bị. Ngồi xuống và cháy cùng trận đấu thôi!
         </p>
 
         {orderId && (
           <p className="text-xs text-muted/70 font-mono mb-8">
-            Order #{orderId.slice(0, 8).toUpperCase()}
+            Mã đơn #{orderId.slice(0, 8).toUpperCase()}
           </p>
         )}
 
@@ -36,7 +36,7 @@ function SuccessContent() {
         <div className="bg-accent-light/50 rounded-2xl p-5 mb-8">
           <div className="text-3xl mb-2">⚽🏆</div>
           <p className="text-sm font-medium text-green-800">
-            Your food will be ready before the next goal!
+            Đồ ăn sẽ lên trước khi bàn thắng tiếp theo! ⚡
           </p>
         </div>
 
@@ -45,7 +45,7 @@ function SuccessContent() {
           className="inline-flex items-center gap-2 bg-accent hover:bg-accent-hover text-white font-semibold px-6 py-3.5 rounded-xl active:scale-95 transition-all"
         >
           <ArrowLeft size={18} />
-          Order More
+          Gọi Thêm Món
         </button>
       </div>
     </div>
