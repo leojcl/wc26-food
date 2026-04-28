@@ -172,6 +172,20 @@ Dashboard Pages:
    - Mobile-first, no real-time, no WebSocket
 
 
+7. QR Creation Page (/admin/qr):
+   - Navigate from Admin page via "Tạo QR Cafe" button
+   - Form: name, slug, location, revenue_share
+   - Validates required fields + slug uniqueness (checks Supabase before insert)
+   - Auto-generates slug from name on blur (Vietnamese-safe transliteration)
+   - On submit: inserts into cafes table, generates QR pointing to /cafe/{slug}
+   - QR Code: branded with green border, football logo overlay, "Scan để đặt món ⚽" text
+   - Download QR as PNG for printing
+   - Shows success state with QR preview + cafe info
+   - "Tạo QR cho quán khác" button to reset form
+   - Uses qrcode library (npm) for canvas-based QR generation
+   - Reusable components: src/components/admin/{FormInput, SubmitButton, QRGenerator, QRPreviewCard}
+
+
 Important Notes:
 - Do NOT redesign database
 - Do NOT add new fields

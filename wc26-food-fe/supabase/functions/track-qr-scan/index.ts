@@ -17,6 +17,7 @@ function jsonResponse(
   })
 }
 
+// @ts-ignore
 Deno.serve(async (req: Request) => {
   // CORS preflight
   if (req.method === "OPTIONS") {
@@ -32,7 +33,9 @@ Deno.serve(async (req: Request) => {
     }
 
     const supabase = createClient(
+        // @ts-ignore
       Deno.env.get("SUPABASE_URL")!,
+        // @ts-ignore
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     )
 

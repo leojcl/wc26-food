@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import { supabase } from '@/src/lib/supabaseClient';
 import {
   RefreshCw,
@@ -11,6 +12,7 @@ import {
   Loader2,
   ShieldCheck,
   Package,
+  QrCode,
 } from 'lucide-react';
 
 interface OrderWithDetails {
@@ -45,6 +47,7 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 export default function AdminPage() {
+  const router = useRouter();
   const [orders, setOrders] = useState<OrderWithDetails[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -122,14 +125,23 @@ export default function AdminPage() {
             <ShieldCheck size={22} className="text-accent" />
             <h1 className="text-lg font-bold">Quản Lý Đơn Hàng</h1>
           </div>
-          <button
-            onClick={() => fetchOrders(true)}
-            disabled={refreshing}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-accent text-white text-sm font-semibold hover:bg-accent-hover active:scale-95 transition-all disabled:opacity-60"
-          >
-            <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
-            Làm mới
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => router.push('/admin/qr')}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border-2 border-accent text-accent text-sm font-semibold hover:bg-accent/5 active:scale-95 transition-all"
+            >
+              <QrCode size={16} />
+              Tạo QR Cafe
+            </button>
+            <button
+              onClick={() => fetchOrders(true)}
+              disabled={refreshing}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-accent text-white text-sm font-semibold hover:bg-accent-hover active:scale-95 transition-all disabled:opacity-60"
+            >
+              <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
+              Làm mới
+            </button>
+          </div>
         </div>
       </div>
 

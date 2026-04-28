@@ -1,4 +1,4 @@
-import "@supabase/functions-js/edge-runtime.d.ts"
+
 import { createClient } from "@supabase/supabase-js"
 
 const corsHeaders = {
@@ -31,6 +31,7 @@ function jsonResponse(
   })
 }
 
+// @ts-ignore
 Deno.serve(async (req: Request) => {
   // CORS preflight
   if (req.method === "OPTIONS") {
@@ -73,8 +74,11 @@ Deno.serve(async (req: Request) => {
     }
 
     // ── Supabase service-role client ────────────────────────────
+
     const supabase = createClient(
+        // @ts-ignore
       Deno.env.get("SUPABASE_URL")!,
+        // @ts-ignore
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     )
 
