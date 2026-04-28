@@ -159,6 +159,19 @@ Dashboard Pages:
    - Supabase queries: qr_scan count, orders aggregation, orders with customers join
 
 
+6. World Cup Matches Page (/matches):
+   - Dark theme with WC 2026 branding (teal/emerald accents)
+   - Tabs: Today / Upcoming / Results (client-side filter, no reload)
+   - Match cards showing: team flags (emoji), names, codes, score, status, venue, group
+   - Status badges: UPCOMING (teal), LIVE (red pulsing dot), FINISHED (gray FT)
+   - Matches grouped by date with visual separators
+   - Manual refresh button (simulated — replace with real API later)
+   - Seed data in src/data/matches.ts (Match, Team types exported)
+   - Components: src/components/matches/{MatchCard, TabSwitcher, StatusBadge}
+   - CTA at bottom: "Đặt Món Ngay" linking back to food ordering
+   - Mobile-first, no real-time, no WebSocket
+
+
 Important Notes:
 - Do NOT redesign database
 - Do NOT add new fields
