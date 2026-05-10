@@ -58,7 +58,7 @@ function CafeMenuContent() {
         const { data: items, error: itemsError } = await supabase
           .from('menu_items')
           .select('*, vendors:vendor_id(is_open)')
-          .eq('cafe_id', cafeData.id)
+          //.eq('cafe_id', cafeData.id)
           .eq('status', 'ACTIVE');
 
         if (itemsError) {
