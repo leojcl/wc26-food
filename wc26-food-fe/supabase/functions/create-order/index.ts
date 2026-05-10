@@ -141,7 +141,7 @@ Deno.serve(async (req: Request) => {
       .from("customers")
       .select("id")
       .eq("phone", normalizedPhone)
-      .single()
+      .maybeSingle()
 
     let customerId: string
 

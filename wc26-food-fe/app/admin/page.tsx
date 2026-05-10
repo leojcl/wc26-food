@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/src/lib/supabaseClient';
 import {
@@ -15,7 +15,9 @@ import {
   QrCode,
   ChevronDown,
   LogOut,
+  X,
 } from 'lucide-react';
+import { toggleVendorIsOpen } from './actions';
 
 const PAGE_SIZE = 20;
 
@@ -30,7 +32,7 @@ interface OrderWithDetails {
   created_at: string;
   customers: { name: string; phone: string } | null;
   cafes: { name: string } | null;
-  order_items: { quantity: number; price: number; menu_items: { name: string } | null }[];
+  order_items: { quantity: number; price: number; menu_items: { name: string; vendors: { name: string } | null } | null }[];
 }
 
 interface Stats {
@@ -71,7 +73,8 @@ export default function AdminPage() {
   const [vendorId, setVendorId] = useState<string | null>(null);
   const [vendorName, setVendorName] = useState<string>('');
   const [vendorIsOpen, setVendorIsOpen] = useState<boolean>(true);
-  const [togglingVendor, setTogglingVendor] = useState(false);
+  const [toggleError, setToggleError] = useState<string | null>(null);
+  const [isTogglePending, startToggleTransition] = useTransition();
 
   const fetchStats = useCallback(async () => {
     const { data } = await supabase.from('orders').select('status, total_amount');
@@ -91,7 +94,7 @@ export default function AdminPage() {
         *,
         customers ( name, phone ),
         cafes ( name ),
-        order_items ( quantity, price, menu_items ( name ) )
+        order_items ( quantity, price, menu_items ( name, vendors ( name ) ) )
       `)
       .order('created_at', { ascending: false })
       .limit(PAGE_SIZE);
@@ -175,16 +178,23 @@ export default function AdminPage() {
     });
   }, []);
 
-  const handleToggleVendor = async () => {
-    if (!vendorId || togglingVendor) return;
-    setTogglingVendor(true);
+  useEffect(() => {
+    if (!toggleError) return;
+    const t = setTimeout(() => setToggleError(null), 4000);
+    return () => clearTimeout(t);
+  }, [toggleError]);
+
+  const handleToggleVendor = () => {
+    if (!vendorId || isTogglePending) return;
     const newState = !vendorIsOpen;
-    const { error } = await supabase
-      .from('vendors')
-      .update({ is_open: newState })
-      .eq('id', vendorId);
-    if (!error) setVendorIsOpen(newState);
-    setTogglingVendor(false);
+    setVendorIsOpen(newState);
+    startToggleTransition(async () => {
+      const result = await toggleVendorIsOpen(vendorId, newState);
+      if (!result.success) {
+        setVendorIsOpen(!newState);
+        setToggleError(result.error ?? 'Cập nhật trạng thái thất bại.');
+      }
+    });
   };
 
   const handleLogout = async () => {
@@ -266,6 +276,15 @@ export default function AdminPage() {
         </div>
       </div>
 
+      {toggleError && (
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-3 rounded-xl bg-red-600 text-white text-sm font-medium shadow-lg max-w-sm w-[calc(100%-2rem)] animate-in fade-in slide-in-from-top-2">
+          <span className="flex-1">{toggleError}</span>
+          <button onClick={() => setToggleError(null)} className="shrink-0 hover:opacity-75 transition-opacity">
+            <X size={16} />
+          </button>
+        </div>
+      )}
+
       <div className="max-w-5xl mx-auto px-4 py-5 space-y-5">
         {/* Vendor Open/Close Toggle — food_vendor only */}
         {userRole === 'food_vendor' && vendorId && (
@@ -278,17 +297,21 @@ export default function AdminPage() {
             </div>
             <button
               onClick={handleToggleVendor}
-              disabled={togglingVendor}
+              disabled={isTogglePending}
               aria-label={vendorIsOpen ? 'Đóng bếp' : 'Mở bếp'}
               className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors duration-200 disabled:opacity-60 ${
                 vendorIsOpen ? 'bg-green-500' : 'bg-gray-300'
               }`}
             >
-              <span
-                className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform duration-200 ${
-                  vendorIsOpen ? 'translate-x-6' : 'translate-x-1'
-                }`}
-              />
+              {isTogglePending ? (
+                <Loader2 className="absolute inset-0 m-auto h-4 w-4 animate-spin text-white" />
+              ) : (
+                <span
+                  className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform duration-200 ${
+                    vendorIsOpen ? 'translate-x-6' : 'translate-x-1'
+                  }`}
+                />
+              )}
             </button>
           </div>
         )}
@@ -382,6 +405,10 @@ export default function AdminPage() {
                     <div>
                       <span className="text-muted">Quán: </span>
                       <span className="font-semibold">{order.cafes?.name || '—'}</span>
+                    </div>
+                    <div>
+                      <span className="text-muted">Bếp: </span>
+                      <span className="font-semibold">{order.order_items[0]?.menu_items?.vendors?.name || '—'}</span>
                     </div>
                   </div>
 
