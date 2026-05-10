@@ -4,22 +4,21 @@ import { MapPin, Clock } from 'lucide-react';
 import StatusBadge from './StatusBadge';
 import type { Match } from '@/src/data/matches';
 
-const FLAG_EMOJI: Record<string, string> = {
-  MEX: '🇲🇽', RSA: '🇿🇦', CAN: '🇨🇦', BIH: '🇧🇦', USA: '🇺🇸', PAR: '🇵🇾',
-  BRA: '🇧🇷', MAR: '🇲🇦', ARG: '🇦🇷', AUS: '🇦🇺', FRA: '🇫🇷', JPN: '🇯🇵',
-  GER: '🇩🇪', ENG: '🏴󠁧󠁢󠁥󠁮󠁧󠁿', ESP: '🇪🇸', POR: '🇵🇹', NED: '🇳🇱', ITA: '🇮🇹',
-  KOR: '🇰🇷', SEN: '🇸🇳', URU: '🇺🇾', COL: '🇨🇴', CRC: '🇨🇷', WAL: '🏴󠁧󠁢󠁷󠁬󠁳󠁿',
-};
-
-function TeamFlag({ code }: { code: string }) {
-  const flag = FLAG_EMOJI[code];
-  if (flag) {
-    return <span className="text-3xl leading-none">{flag}</span>;
+function TeamFlag({ flagUrl, name, code }: { flagUrl?: string; name: string; code: string }) {
+  if (flagUrl) {
+    return (
+        <img
+            src={flagUrl}
+            alt={`Cờ ${name}`}
+            className="w-8 h-6 object-cover rounded-sm shadow-sm border border-white/10"
+            loading="lazy"
+        />
+    );
   }
   return (
-    <div className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-xs font-bold text-gray-400">
-      {code}
-    </div>
+      <div className="w-8 h-6 rounded-sm bg-white/10 flex items-center justify-center text-[10px] font-bold text-gray-400">
+        {code}
+      </div>
   );
 }
 
@@ -33,7 +32,7 @@ interface MatchCardProps {
 }
 
 export default function MatchCard({ match }: MatchCardProps) {
-  const { homeTeam, awayTeam, status, matchDate, venue, group } = match;
+  const { homeTeam, awayTeam, status, matchDate, group } = match;
   const isLive = status === 'LIVE';
   const isFinished = status === 'FINISHED';
 
@@ -58,7 +57,7 @@ export default function MatchCard({ match }: MatchCardProps) {
         <div className="flex items-center justify-between gap-2">
           {/* Home Team */}
           <div className="flex-1 flex items-center gap-3 min-w-0">
-            <TeamFlag code={homeTeam.code} />
+            <TeamFlag flagUrl={homeTeam.flag} name={homeTeam.name} code={homeTeam.code} />
             <div className="min-w-0">
               <p className="font-bold text-sm text-white truncate">{homeTeam.name}</p>
               <p className="text-[11px] text-gray-500 font-medium">{homeTeam.code}</p>
@@ -92,17 +91,17 @@ export default function MatchCard({ match }: MatchCardProps) {
               <p className="font-bold text-sm text-white truncate">{awayTeam.name}</p>
               <p className="text-[11px] text-gray-500 font-medium">{awayTeam.code}</p>
             </div>
-            <TeamFlag code={awayTeam.code} />
+            <TeamFlag flagUrl={awayTeam.flag} name={awayTeam.name} code={awayTeam.code} />
           </div>
         </div>
       </div>
 
       {/* Venue & Time footer */}
       <div className="px-4 pb-3 flex items-center gap-3 text-[11px] text-gray-500">
-        <div className="flex items-center gap-1">
-          <MapPin size={10} />
-          <span className="truncate">{venue}</span>
-        </div>
+        {/*<div className="flex items-center gap-1">*/}
+        {/*  <MapPin size={10} />*/}
+        {/*  /!*<span className="truncate">{venue}</span>*!/*/}
+        {/*</div>*/}
         {!isFinished && !isLive && (
           <div className="flex items-center gap-1 ml-auto shrink-0">
             <Clock size={10} />

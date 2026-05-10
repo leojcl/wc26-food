@@ -1,59 +1,78 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useEffect, useState, Suspense } from 'react';
+import { useParams, useSearchParams } from 'next/navigation';
 import { supabase } from '@/src/lib/supabaseClient';
 import { Cafe, MenuItem } from '@/src/types';
 import MenuItemCard from '@/src/components/MenuItemCard';
 import CartBar from '@/src/components/CartBar';
-import { MapPin, Loader2 } from 'lucide-react';
+import { isOrderingOpen } from '@/src/lib/isOrderingOpen';
+import { MapPin, Loader2, Trophy } from 'lucide-react';
+import Link from 'next/link';
 
-export default function CafeMenuPage() {
+type MenuItemWithVendor = MenuItem & { vendors: { is_open: boolean } | null };
+
+function CafeMenuContent() {
   const params = useParams();
+  const searchParams = useSearchParams();
   const slug = params.slug as string;
+  const table = searchParams.get('table') || '';
 
   const [cafe, setCafe] = useState<Cafe | null>(null);
-  const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
+  const [menuItems, setMenuItems] = useState<MenuItemWithVendor[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [orderingOpen] = useState<boolean>(() => isOrderingOpen());
 
   useEffect(() => {
+    if (!slug) {
+      setError('Link QR không hợp lệ');
+      setLoading(false);
+      return;
+    }
+
     async function fetchData() {
       setLoading(true);
       setError(null);
 
-      const { data: cafeData, error: cafeError } = await supabase
-        .from('cafes')
-        .select('*')
-        .eq('slug', slug)
-        .single();
+      try {
+        const { data: cafeData, error: cafeError } = await supabase
+          .from('cafes')
+          .select('*')
+          .eq('slug', slug)
+          .single();
 
-      if (cafeError || !cafeData) {
-        setError('Không tìm thấy quán');
+        if (cafeError || !cafeData) {
+          setError('Không tìm thấy quán');
+          setLoading(false);
+          return;
+        }
+
+        setCafe(cafeData);
+
+        // Track QR scan — fire-and-forget, never blocks UI
+        supabase.functions.invoke('track-qr-scan', {
+          body: { cafeId: cafeData.id },
+        }).catch(() => {});
+
+        const { data: items, error: itemsError } = await supabase
+          .from('menu_items')
+          .select('*, vendors:vendor_id(is_open)')
+          .eq('cafe_id', cafeData.id)
+          .eq('status', 'ACTIVE');
+
+        if (itemsError) {
+          setError('Tải thực đơn thất bại');
+          setLoading(false);
+          return;
+        }
+
+        setMenuItems((items as MenuItemWithVendor[]) || []);
+      } catch {
+        setError('Không thể kết nối. Vui lòng thử lại.');
+      } finally {
         setLoading(false);
-        return;
       }
-
-      setCafe(cafeData);
-
-      // Track QR scan — fire-and-forget, never blocks UI
-      supabase.functions.invoke('track-qr-scan', {
-        body: { cafeId: cafeData.id },
-      }).catch(() => {});
-
-      const { data: items, error: itemsError } = await supabase
-        .from('menu_items')
-        .select('*')
-        .eq('status', 'ACTIVE');
-
-      if (itemsError) {
-        setError('Tải thực đơn thất bại');
-        setLoading(false);
-        return;
-      }
-
-      setMenuItems(items || []);
-      setLoading(false);
     }
 
     fetchData();
@@ -86,19 +105,36 @@ export default function CafeMenuPage() {
             <span>⚽</span>
             <span>Quán đối tác FIFA WC 2026</span>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight">{cafe.name}</h1>
-          {cafe.location && (
-            <div className="flex items-center gap-1 mt-1.5 text-green-100 text-sm">
-              <MapPin size={14} />
-              <span>{cafe.location}</span>
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight">{cafe.name}</h1>
+              {cafe.location && (
+                <div className="flex items-center gap-1 mt-1.5 text-green-100 text-sm">
+                  <MapPin size={14} />
+                  <span>{cafe.location}</span>
+                </div>
+              )}
             </div>
-          )}
+            <Link
+              href={`/matches?cafe=${encodeURIComponent(slug)}${table ? `&table=${encodeURIComponent(table)}` : ''}`}
+              className="shrink-0 flex items-center gap-1.5 bg-white/15 backdrop-blur-sm text-white text-xs font-semibold px-3 py-2 rounded-xl border border-white/20 active:scale-95 transition-all"
+            >
+              <Trophy size={14} />
+              Lịch Thi Đấu
+            </Link>
+          </div>
         </div>
       </div>
 
       {/* Menu */}
       <div className="flex-1 px-4 py-5 max-w-lg mx-auto w-full">
         <h2 className="text-lg font-bold mb-4">Thực Đơn 🔥</h2>
+
+        {!orderingOpen && (
+          <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm px-4 py-3 rounded-xl mb-4 text-center font-medium">
+            Vui lòng đặt món ăn vào khung giờ từ 10 giờ tối - 12 giờ trưa. Cảm ơn quý khách.
+          </div>
+        )}
 
         {menuItems.length === 0 ? (
           <div className="text-center py-12 text-muted">
@@ -107,14 +143,33 @@ export default function CafeMenuPage() {
         ) : (
           <div className="grid grid-cols-2 gap-3">
             {menuItems.map((item) => (
-              <MenuItemCard key={item.id} item={item} />
+              <MenuItemCard
+                key={item.id}
+                item={item}
+                vendorClosed={item.vendors !== null && item.vendors.is_open === false}
+                orderingClosed={!orderingOpen}
+              />
             ))}
           </div>
         )}
       </div>
 
       {/* Floating Cart Bar */}
-      <CartBar />
+      <CartBar table={table} />
     </div>
+  );
+}
+
+export default function CafeMenuPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex flex-1 items-center justify-center min-h-dvh">
+          <Loader2 className="w-8 h-8 animate-spin text-accent" />
+        </div>
+      }
+    >
+      <CafeMenuContent />
+    </Suspense>
   );
 }

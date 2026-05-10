@@ -13,7 +13,11 @@ import {
   ShieldCheck,
   Package,
   QrCode,
+  ChevronDown,
+  LogOut,
 } from 'lucide-react';
+
+const PAGE_SIZE = 20;
 
 interface OrderWithDetails {
   id: string;
@@ -27,6 +31,12 @@ interface OrderWithDetails {
   customers: { name: string; phone: string } | null;
   cafes: { name: string } | null;
   order_items: { quantity: number; price: number; menu_items: { name: string } | null }[];
+}
+
+interface Stats {
+  revenue: number;
+  pending: number;
+  confirmed: number;
 }
 
 function StatusBadge({ status }: { status: string }) {
@@ -49,17 +59,33 @@ function StatusBadge({ status }: { status: string }) {
 export default function AdminPage() {
   const router = useRouter();
   const [orders, setOrders] = useState<OrderWithDetails[]>([]);
+  const [stats, setStats] = useState<Stats>({ revenue: 0, pending: 0, confirmed: 0 });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [cursor, setCursor] = useState<string | null>(null);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [userRole, setUserRole] = useState<string | null>(null);
+  const [vendorId, setVendorId] = useState<string | null>(null);
+  const [vendorName, setVendorName] = useState<string>('');
+  const [vendorIsOpen, setVendorIsOpen] = useState<boolean>(true);
+  const [togglingVendor, setTogglingVendor] = useState(false);
 
-  const fetchOrders = useCallback(async (isRefresh = false) => {
-    if (isRefresh) setRefreshing(true);
-    else setLoading(true);
-    setError(null);
+  const fetchStats = useCallback(async () => {
+    const { data } = await supabase.from('orders').select('status, total_amount');
+    if (data) {
+      setStats({
+        revenue: data.filter((o) => o.status === 'CONFIRMED').reduce((s, o) => s + o.total_amount, 0),
+        pending: data.filter((o) => o.status === 'PENDING').length,
+        confirmed: data.filter((o) => o.status === 'CONFIRMED').length,
+      });
+    }
+  }, []);
 
-    const { data, error: fetchError } = await supabase
+  const fetchPage = useCallback(async (afterCursor: string | null) => {
+    let query = supabase
       .from('orders')
       .select(`
         *,
@@ -68,45 +94,124 @@ export default function AdminPage() {
         order_items ( quantity, price, menu_items ( name ) )
       `)
       .order('created_at', { ascending: false })
-      .limit(50);
+      .limit(PAGE_SIZE);
 
-    if (fetchError) {
-      setError('Tải đơn hàng thất bại');
-    } else {
-      setOrders((data as OrderWithDetails[]) || []);
+    if (afterCursor) {
+      query = query.lt('created_at', afterCursor);
     }
 
-    setLoading(false);
-    setRefreshing(false);
+    return query;
   }, []);
+
+  const fetchOrders = useCallback(async (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true);
+    else setLoading(true);
+    setError(null);
+
+    try {
+      const [pageResult] = await Promise.all([fetchPage(null), fetchStats()]);
+      const { data, error: fetchError } = pageResult;
+
+      if (fetchError) {
+        setError('Tải đơn hàng thất bại');
+      } else {
+        const rows = (data as OrderWithDetails[]) || [];
+        setOrders(rows);
+        setHasMore(rows.length === PAGE_SIZE);
+        setCursor(rows.length > 0 ? rows[rows.length - 1].created_at : null);
+      }
+    } catch {
+      setError('Không thể kết nối. Vui lòng thử lại.');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [fetchPage, fetchStats]);
+
+  const loadMore = async () => {
+    if (!cursor || loadingMore) return;
+    setLoadingMore(true);
+
+    try {
+      const { data, error: fetchError } = await fetchPage(cursor);
+      if (!fetchError && data) {
+        const rows = data as OrderWithDetails[];
+        setOrders((prev) => [...prev, ...rows]);
+        setHasMore(rows.length === PAGE_SIZE);
+        setCursor(rows.length > 0 ? rows[rows.length - 1].created_at : null);
+      }
+    } catch {
+      // silent — loadMore failure is non-critical
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   useEffect(() => {
     fetchOrders();
   }, [fetchOrders]);
 
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      const role = user?.app_metadata?.role ?? null;
+      setUserRole(role);
+      if (role === 'food_vendor') {
+        const ref = user?.app_metadata?.reference_id as string | undefined;
+        if (ref) {
+          setVendorId(ref);
+          supabase
+            .from('vendors')
+            .select('name, is_open')
+            .eq('id', ref)
+            .single()
+            .then(({ data }) => {
+              if (data) {
+                setVendorName(data.name);
+                setVendorIsOpen(data.is_open);
+              }
+            });
+        }
+      }
+    });
+  }, []);
+
+  const handleToggleVendor = async () => {
+    if (!vendorId || togglingVendor) return;
+    setTogglingVendor(true);
+    const newState = !vendorIsOpen;
+    const { error } = await supabase
+      .from('vendors')
+      .update({ is_open: newState })
+      .eq('id', vendorId);
+    if (!error) setVendorIsOpen(newState);
+    setTogglingVendor(false);
+  };
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    router.push('/login');
+  };
+
   const handleConfirm = async (orderId: string) => {
     setConfirmingId(orderId);
 
-    const { error: updateError } = await supabase
-      .from('orders')
-      .update({ status: 'CONFIRMED' })
-      .eq('id', orderId);
+    const { data, error: fnError } = await supabase.functions.invoke('confirm-order', {
+      body: { orderId },
+    });
 
-    if (!updateError) {
+    if (!fnError && data?.success) {
       setOrders((prev) =>
         prev.map((o) => (o.id === orderId ? { ...o, status: 'CONFIRMED' } : o))
       );
+      setStats((prev) => ({
+        revenue: prev.revenue + (orders.find((o) => o.id === orderId)?.total_amount ?? 0),
+        pending: prev.pending - 1,
+        confirmed: prev.confirmed + 1,
+      }));
     }
 
     setConfirmingId(null);
   };
-
-  const totalRevenue = orders
-    .filter((o) => o.status === 'CONFIRMED')
-    .reduce((sum, o) => sum + o.total_amount, 0);
-
-  const pendingCount = orders.filter((o) => o.status === 'PENDING').length;
-  const confirmedCount = orders.filter((o) => o.status === 'CONFIRMED').length;
 
   if (loading) {
     return (
@@ -123,16 +228,25 @@ export default function AdminPage() {
         <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <ShieldCheck size={22} className="text-accent" />
-            <h1 className="text-lg font-bold">Quản Lý Đơn Hàng</h1>
+            <div>
+              <h1 className="text-lg font-bold leading-tight">Quản Lý Đơn Hàng</h1>
+              {userRole && (
+                <p className="text-xs text-muted">
+                  {userRole === 'admin' ? 'Super Admin' : 'Nhà bếp'}
+                </p>
+              )}
+            </div>
           </div>
           <div className="flex items-center gap-2">
-            <button
-              onClick={() => router.push('/admin/qr')}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border-2 border-accent text-accent text-sm font-semibold hover:bg-accent/5 active:scale-95 transition-all"
-            >
-              <QrCode size={16} />
-              Tạo QR Cafe
-            </button>
+            {userRole === 'admin' && (
+              <button
+                onClick={() => router.push('/admin/qr')}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border-2 border-accent text-accent text-sm font-semibold hover:bg-accent/5 active:scale-95 transition-all"
+              >
+                <QrCode size={16} />
+                Tạo QR Cafe
+              </button>
+            )}
             <button
               onClick={() => fetchOrders(true)}
               disabled={refreshing}
@@ -141,11 +255,44 @@ export default function AdminPage() {
               <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
               Làm mới
             </button>
+            <button
+              onClick={handleLogout}
+              className="p-2 rounded-xl hover:bg-gray-100 transition-colors text-muted"
+              title="Đăng xuất"
+            >
+              <LogOut size={18} />
+            </button>
           </div>
         </div>
       </div>
 
       <div className="max-w-5xl mx-auto px-4 py-5 space-y-5">
+        {/* Vendor Open/Close Toggle — food_vendor only */}
+        {userRole === 'food_vendor' && vendorId && (
+          <div className="bg-surface rounded-xl border border-border p-4 flex items-center justify-between gap-4">
+            <div>
+              <p className="font-semibold text-sm">{vendorName || 'Bếp của bạn'}</p>
+              <p className={`text-xs font-medium mt-0.5 ${vendorIsOpen ? 'text-green-600' : 'text-red-500'}`}>
+                {vendorIsOpen ? '🟢 Đang mở bếp' : '🔴 Đóng bếp'}
+              </p>
+            </div>
+            <button
+              onClick={handleToggleVendor}
+              disabled={togglingVendor}
+              aria-label={vendorIsOpen ? 'Đóng bếp' : 'Mở bếp'}
+              className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors duration-200 disabled:opacity-60 ${
+                vendorIsOpen ? 'bg-green-500' : 'bg-gray-300'
+              }`}
+            >
+              <span
+                className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform duration-200 ${
+                  vendorIsOpen ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
+        )}
+
         {/* Summary Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="bg-surface rounded-xl border border-border p-4 flex items-center gap-3">
@@ -155,7 +302,7 @@ export default function AdminPage() {
             <div>
               <p className="text-xs font-medium text-muted">Doanh thu (Đã xác nhận)</p>
               <p className="text-lg font-bold text-green-600">
-                {totalRevenue.toLocaleString()}đ
+                {stats.revenue.toLocaleString()}đ
               </p>
             </div>
           </div>
@@ -165,7 +312,7 @@ export default function AdminPage() {
             </div>
             <div>
               <p className="text-xs font-medium text-muted">Đang chờ</p>
-              <p className="text-lg font-bold text-yellow-600">{pendingCount}</p>
+              <p className="text-lg font-bold text-yellow-600">{stats.pending}</p>
             </div>
           </div>
           <div className="bg-surface rounded-xl border border-border p-4 flex items-center gap-3">
@@ -174,7 +321,7 @@ export default function AdminPage() {
             </div>
             <div>
               <p className="text-xs font-medium text-muted">Đã xác nhận</p>
-              <p className="text-lg font-bold text-green-600">{confirmedCount}</p>
+              <p className="text-lg font-bold text-green-600">{stats.confirmed}</p>
             </div>
           </div>
         </div>
@@ -213,13 +360,10 @@ export default function AdminPage() {
 
                 {/* Order Body */}
                 <div className="px-4 py-3 space-y-2">
-                  {/* Customer & Cafe */}
                   <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
                     <div>
                       <span className="text-muted">Khách: </span>
-                      <span className="font-semibold">
-                        {order.customers?.name || '—'}
-                      </span>
+                      <span className="font-semibold">{order.customers?.name || '—'}</span>
                     </div>
                     <div className="flex items-center gap-1">
                       <span className="text-muted">SĐT: </span>
@@ -237,13 +381,10 @@ export default function AdminPage() {
                     </div>
                     <div>
                       <span className="text-muted">Quán: </span>
-                      <span className="font-semibold">
-                        {order.cafes?.name || '—'}
-                      </span>
+                      <span className="font-semibold">{order.cafes?.name || '—'}</span>
                     </div>
                   </div>
 
-                  {/* Order Items */}
                   <div className="text-sm text-muted">
                     {order.order_items.map((oi, idx) => (
                       <span key={idx}>
@@ -281,6 +422,22 @@ export default function AdminPage() {
                 </div>
               </div>
             ))}
+
+            {/* Load More */}
+            {hasMore && (
+              <button
+                onClick={loadMore}
+                disabled={loadingMore}
+                className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border border-border text-sm font-semibold text-muted hover:bg-surface hover:text-foreground active:scale-[0.98] transition-all disabled:opacity-60"
+              >
+                {loadingMore ? (
+                  <Loader2 size={16} className="animate-spin" />
+                ) : (
+                  <ChevronDown size={16} />
+                )}
+                {loadingMore ? 'Đang tải...' : 'Tải thêm đơn hàng'}
+              </button>
+            )}
           </div>
         )}
       </div>

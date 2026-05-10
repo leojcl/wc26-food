@@ -1,4 +1,4 @@
-import "@supabase/functions-js/edge-runtime.d.ts"
+// @ts-ignore
 import { createClient } from "@supabase/supabase-js"
 
 const corsHeaders = {

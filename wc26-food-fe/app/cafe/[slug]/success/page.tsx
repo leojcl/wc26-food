@@ -10,6 +10,7 @@ function SuccessContent() {
   const router = useRouter();
   const slug = params.slug as string;
   const orderId = searchParams.get('order');
+  const table = searchParams.get('table') || '';
 
   return (
     <div className="flex flex-col items-center justify-center min-h-dvh px-6 text-center">
@@ -41,7 +42,7 @@ function SuccessContent() {
         </div>
 
         <button
-          onClick={() => router.push(`/cafe/${slug}`)}
+          onClick={() => router.push(`/cafe/${slug}${table ? `?table=${encodeURIComponent(table)}` : ''}`)}
           className="inline-flex items-center gap-2 bg-accent hover:bg-accent-hover text-white font-semibold px-6 py-3.5 rounded-xl active:scale-95 transition-all"
         >
           <ArrowLeft size={18} />

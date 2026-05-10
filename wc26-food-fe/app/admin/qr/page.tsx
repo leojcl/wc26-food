@@ -1,21 +1,21 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/src/lib/supabaseClient';
-import { ArrowLeft, QrCode } from 'lucide-react';
+import { ArrowLeft, QrCode, LocateFixed, Loader2 } from 'lucide-react';
 import FormInput from '@/src/components/admin/FormInput';
 import SubmitButton from '@/src/components/admin/SubmitButton';
 import QRPreviewCard from '@/src/components/admin/QRPreviewCard';
 
-// const BASE_URL = 'http://192.168.1.253:3000';
-const BASE_URL = 'https://shrubbery-backroom-scraggly.ngrok-free.dev';
 
 interface CafeForm {
   name: string;
   slug: string;
   location: string;
   revenue_share: string;
+  lat: string;
+  lng: string;
 }
 
 interface CreatedCafe {
@@ -26,13 +26,23 @@ interface CreatedCafe {
 
 export default function AdminQRPage() {
   const router = useRouter();
+  const [origin, setOrigin] = useState('');
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      setOrigin(window.location.origin);
+    }
+  }, []);
 
   const [form, setForm] = useState<CafeForm>({
     name: '',
     slug: '',
     location: '',
     revenue_share: '10',
+    lat: '',
+    lng: '',
   });
+  const [gpsLoading, setGpsLoading] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<keyof CafeForm, string>>>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -77,6 +87,19 @@ export default function AdminQRPage() {
       newErrors.revenue_share = 'Phần trăm doanh thu phải từ 0–100';
     }
 
+    const latVal = form.lat.trim();
+    const lngVal = form.lng.trim();
+    if (latVal || lngVal) {
+      if (latVal && (isNaN(Number(latVal)) || Number(latVal) < -90 || Number(latVal) > 90)) {
+        newErrors.lat = 'Vĩ độ phải từ -90 đến 90';
+      }
+      if (lngVal && (isNaN(Number(lngVal)) || Number(lngVal) < -180 || Number(lngVal) > 180)) {
+        newErrors.lng = 'Kinh độ phải từ -180 đến 180';
+      }
+      if (latVal && !lngVal) newErrors.lng = 'Vui lòng nhập cả kinh độ';
+      if (lngVal && !latVal) newErrors.lat = 'Vui lòng nhập cả vĩ độ';
+    }
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -110,6 +133,8 @@ export default function AdminQRPage() {
           slug: form.slug.trim(),
           location: form.location.trim(),
           revenue_share: parseFloat(form.revenue_share),
+          lat: form.lat.trim() ? parseFloat(form.lat.trim()) : null,
+          lng: form.lng.trim() ? parseFloat(form.lng.trim()) : null,
         })
         .select('name, slug, location')
         .single();
@@ -128,12 +153,12 @@ export default function AdminQRPage() {
 
   const handleCreateAnother = () => {
     setCreatedCafe(null);
-    setForm({ name: '', slug: '', location: '', revenue_share: '10' });
+    setForm({ name: '', slug: '', location: '', revenue_share: '10', lat: '', lng: '' });
     setErrors({});
     setSubmitError(null);
   };
 
-  const qrUrl = createdCafe ? `${BASE_URL}/cafe/${createdCafe.slug}` : '';
+  const qrUrl = createdCafe && origin ? `${origin}/cafe/${createdCafe.slug}` : '';
 
   return (
     <div className="min-h-dvh bg-background">
@@ -243,6 +268,66 @@ export default function AdminQRPage() {
                 min="0"
                 hint="Tỷ lệ chia sẻ doanh thu với quán"
               />
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-sm font-medium">
+                    Toạ độ GPS <span className="text-muted text-xs">(tuỳ chọn — dùng để xác thực vị trí)</span>
+                  </span>
+                  <button
+                    type="button"
+                    disabled={submitting || gpsLoading}
+                    onClick={() => {
+                      if (!navigator.geolocation) return;
+                      setGpsLoading(true);
+                      navigator.geolocation.getCurrentPosition(
+                        ({ coords }) => {
+                          setForm((prev) => ({
+                            ...prev,
+                            lat: coords.latitude.toFixed(7),
+                            lng: coords.longitude.toFixed(7),
+                          }));
+                          setGpsLoading(false);
+                        },
+                        () => setGpsLoading(false),
+                        { enableHighAccuracy: true, timeout: 10000 },
+                      );
+                    }}
+                    className="flex items-center gap-1 text-xs font-semibold text-accent disabled:opacity-50"
+                  >
+                    {gpsLoading ? (
+                      <Loader2 size={13} className="animate-spin" />
+                    ) : (
+                      <LocateFixed size={13} />
+                    )}
+                    Lấy vị trí hiện tại
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <FormInput
+                    label="Vĩ độ (lat)"
+                    name="lat"
+                    type="number"
+                    value={form.lat}
+                    onChange={handleChange}
+                    placeholder="10.7769"
+                    disabled={submitting}
+                    error={errors.lat}
+                    step="any"
+                  />
+                  <FormInput
+                    label="Kinh độ (lng)"
+                    name="lng"
+                    type="number"
+                    value={form.lng}
+                    onChange={handleChange}
+                    placeholder="106.7009"
+                    disabled={submitting}
+                    error={errors.lng}
+                    step="any"
+                  />
+                </div>
+              </div>
             </div>
 
             {submitError && (

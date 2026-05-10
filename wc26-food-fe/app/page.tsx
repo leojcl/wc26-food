@@ -1,8 +1,18 @@
+import Image from "next/image";
+import logo from "@/src/photos/logo.png"
+
 export default function Home() {
   return (
     <div className="flex flex-col flex-1 items-center justify-center min-h-dvh px-6 text-center bg-gradient-to-br from-green-600 to-green-800">
       <div className="max-w-sm mx-auto">
-        <div className="text-5xl mb-4">⚽</div>
+        <div className="flex justify-center">
+          <Image
+              src={logo}
+              alt="Logo"
+              width={180}
+              height={180}
+          />
+        </div>
         <h1 className="text-3xl font-bold text-white tracking-tight mb-2">
           Cày WC 2026 Cùng Bạn
         </h1>
@@ -13,7 +23,7 @@ export default function Home() {
         <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-6 border border-white/20">
           <div className="text-4xl mb-3">📱</div>
           <p className="text-white/90 text-sm font-medium">
-            Quét mã QR trên bàn để xem thực đơn và đặt món ngay
+            Quét mã QR để xem menu món ăn và lịch thi đấu
           </p>
         </div>
         <p className="text-green-200/60 text-xs mt-8">

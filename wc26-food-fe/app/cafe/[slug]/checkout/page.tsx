@@ -1,32 +1,81 @@
 'use client';
 
-import { useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useEffect, useState, Suspense } from 'react';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/src/lib/supabaseClient';
 import { useCartStore } from '@/src/store/cartStore';
 import { ArrowLeft, Minus, Plus, Trash2, Loader2 } from 'lucide-react';
+import GeoCheckButton from '@/src/components/GeoCheckButton';
+import { isOrderingOpen } from '@/src/lib/isOrderingOpen';
 
-export default function CheckoutPage() {
+function CheckoutContent() {
   const params = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const slug = params.slug as string;
+  const tableFromUrl = searchParams.get('table') || '';
 
   const { items, updateQuantity, removeItem, getTotalPrice, clearCart } = useCartStore();
 
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [tableNumber, setTableNumber] = useState('');
+  const [tableNumber, setTableNumber] = useState(tableFromUrl);
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [cafeId, setCafeId] = useState<string | null>(null);
+  const [cafeLat, setCafeLat] = useState<number | null>(null);
+  const [cafeLng, setCafeLng] = useState<number | null>(null);
+  const [orderingOpen] = useState<boolean>(() => isOrderingOpen());
 
   const totalPrice = getTotalPrice();
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (items.length === 0) return;
+  useEffect(() => {
+    if (!slug) return;
+    supabase
+      .from('cafes')
+      .select('id, lat, lng')
+      .eq('slug', slug)
+      .single()
+      .then(({ data }) => {
+        if (data) {
+          setCafeId(data.id);
+          setCafeLat(data.lat ?? null);
+          setCafeLng(data.lng ?? null);
+        }
+      });
+  }, [slug]);
+
+  if (!slug) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-dvh px-6 text-center">
+        <div className="text-6xl mb-4">😕</div>
+        <h1 className="text-xl font-bold mb-2">Link không hợp lệ</h1>
+        <p className="text-muted">Vui lòng quét lại mã QR</p>
+      </div>
+    );
+  }
+
+  const PHONE_REGEX = /^0[35789]\d{8}$/;
+  const normalizePhone = (p: string) => p.replace(/[\s\-]/g, '');
+
+  const validateForm = (): boolean => {
     if (!name.trim() || !phone.trim() || !tableNumber.trim()) {
       setError('Vui lòng điền đầy đủ thông tin bắt buộc nha!');
+      return false;
+    }
+    if (!PHONE_REGEX.test(normalizePhone(phone))) {
+      setError('Số điện thoại không hợp lệ (VD: 0912345678)');
+      return false;
+    }
+    setError(null);
+    return true;
+  };
+
+  const placeOrder = async (coords?: { lat: number; lng: number }) => {
+    if (items.length === 0) return;
+    if (!cafeId) {
+      setError('Đang tải thông tin quán. Vui lòng thử lại...');
       return;
     }
 
@@ -34,27 +83,18 @@ export default function CheckoutPage() {
     setError(null);
 
     try {
-      // 1. Resolve slug → cafeId (read-only, safe with anon key)
-      const { data: cafe, error: cafeError } = await supabase
-        .from('cafes')
-        .select('id')
-        .eq('slug', slug)
-        .single();
-
-      if (cafeError || !cafe) throw new Error('Không tìm thấy quán');
-
-      // 2. Call create-order Edge Function (server handles everything)
       const { data, error: fnError } = await supabase.functions.invoke('create-order', {
         body: {
           name: name.trim(),
-          phone: phone.trim(),
-          cafeId: cafe.id,
+          phone: normalizePhone(phone),
+          cafeId,
           tableNumber: tableNumber.trim(),
           items: items.map((item) => ({
             menuItemId: item.menu_item_id,
             quantity: item.quantity,
           })),
           note: note.trim() || undefined,
+          ...(coords ? { lat: coords.lat, lng: coords.lng } : {}),
         },
       });
 
@@ -66,9 +106,10 @@ export default function CheckoutPage() {
         throw new Error(result.error || 'Đặt hàng thất bại');
       }
 
-      // 3. Success — clear cart and redirect
       clearCart();
-      router.push(`/cafe/${slug}/success?order=${result.orderId}`);
+      const successParams = new URLSearchParams({ order: result.orderId! });
+      if (tableFromUrl) successParams.set('table', tableFromUrl);
+      router.push(`/cafe/${slug}/success?${successParams.toString()}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Đã có lỗi xảy ra');
       setSubmitting(false);
@@ -82,7 +123,7 @@ export default function CheckoutPage() {
         <h1 className="text-xl font-bold mb-2">Giỏ hàng trống trơn!</h1>
         <p className="text-muted mb-6">Thêm món từ thực đơn trước nha</p>
         <button
-          onClick={() => router.push(`/cafe/${slug}`)}
+          onClick={() => router.push(`/cafe/${slug}${tableFromUrl ? `?table=${encodeURIComponent(tableFromUrl)}` : ''}`)}
           className="bg-accent text-white font-semibold px-6 py-3 rounded-xl active:scale-95 transition-transform"
         >
           Quay Lại Thực Đơn
@@ -105,7 +146,7 @@ export default function CheckoutPage() {
         <h1 className="text-lg font-bold">Thanh Toán ⚽</h1>
       </div>
 
-      <form onSubmit={handleSubmit} className="flex flex-col flex-1">
+      <form onSubmit={(e) => e.preventDefault()} className="flex flex-col flex-1">
         <div className="flex-1 px-4 py-5 max-w-lg mx-auto w-full space-y-6">
           {/* Cart Items */}
           <section>
@@ -145,8 +186,9 @@ export default function CheckoutPage() {
                     </span>
                     <button
                       type="button"
-                      onClick={() => updateQuantity(item.menu_item_id, item.quantity + 1)}
-                      className="w-8 h-8 rounded-full bg-accent text-white flex items-center justify-center active:scale-95 transition-transform"
+                      onClick={() => item.quantity < 10 && updateQuantity(item.menu_item_id, item.quantity + 1)}
+                      disabled={item.quantity >= 10}
+                      className="w-8 h-8 rounded-full bg-accent text-white flex items-center justify-center active:scale-95 transition-transform disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100"
                     >
                       <Plus size={14} />
                     </button>
@@ -220,6 +262,12 @@ export default function CheckoutPage() {
             </div>
           </section>
 
+          {!orderingOpen && (
+            <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm px-4 py-3 rounded-xl text-center font-medium">
+              Vui lòng đặt món ăn vào khung giờ từ 10 giờ tối - 12 giờ trưa. Cảm ơn quý khách.
+            </div>
+          )}
+
           {error && (
             <div className="bg-red-50 text-red-600 text-sm font-medium px-4 py-3 rounded-xl">
               {error}
@@ -236,23 +284,31 @@ export default function CheckoutPage() {
                 {totalPrice.toLocaleString()}đ
               </span>
             </div>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full bg-accent hover:bg-accent-hover disabled:opacity-60 text-white font-bold text-base py-4 rounded-2xl active:scale-[0.98] transition-all flex items-center justify-center gap-2"
-            >
-              {submitting ? (
-                <>
-                  <Loader2 size={18} className="animate-spin" />
-                  Đang đặt món...
-                </>
-              ) : (
-                'Đặt Món Ngay 🚀'
-              )}
-            </button>
+            <GeoCheckButton
+              cafeLat={cafeLat}
+              cafeLng={cafeLng}
+              onBeforeGeoCheck={validateForm}
+              onConfirmed={placeOrder}
+              submitting={submitting}
+              disabled={items.length === 0 || !orderingOpen}
+            />
           </div>
         </div>
       </form>
     </div>
+  );
+}
+
+export default function CheckoutPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex items-center justify-center min-h-dvh">
+          <Loader2 className="w-8 h-8 animate-spin text-accent" />
+        </div>
+      }
+    >
+      <CheckoutContent />
+    </Suspense>
   );
 }

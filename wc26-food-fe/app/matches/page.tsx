@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useCallback, useRef, useEffect } from 'react';
+import { useState, useCallback, useRef, useEffect, Suspense } from 'react';
 import { RefreshCw, Trophy, Loader2, UtensilsCrossed, ShoppingBag } from 'lucide-react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import TabSwitcher from '@/src/components/matches/TabSwitcher';
 import MatchCard from '@/src/components/matches/MatchCard';
 import { seedMatches, type Match } from '@/src/data/matches';
@@ -47,7 +48,14 @@ function formatCooldown(seconds: number) {
   return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
-export default function MatchesPage() {
+function MatchesContent() {
+  const searchParams = useSearchParams();
+  const cafeSlug = searchParams.get('cafe') || '';
+  const table = searchParams.get('table') || '';
+  const menuUrl = cafeSlug
+    ? `/cafe/${cafeSlug}${table ? `?table=${encodeURIComponent(table)}` : ''}`
+    : '/';
+
   const [matches, setMatches] = useState<Match[]>(seedMatches);
   const [activeTab, setActiveTab] = useState('today');
   const [refreshing, setRefreshing] = useState(false);
@@ -184,7 +192,7 @@ export default function MatchesPage() {
               Gọi đồ ăn ngay, thưởng thức trận đấu trọn vẹn!
             </p>
             <Link
-              href="/"
+              href={menuUrl}
               className="inline-flex items-center gap-2 bg-gradient-to-r from-teal-500 to-emerald-500 text-white font-semibold px-6 py-3 rounded-xl active:scale-95 transition-transform shadow-lg shadow-teal-500/20 hover:shadow-teal-500/30"
             >
               <UtensilsCrossed size={16} />
@@ -198,7 +206,7 @@ export default function MatchesPage() {
       {items.length > 0 && (
         <div className="fixed bottom-0 left-0 right-0 z-50 px-4 pb-4 pt-2">
           <Link
-            href="/"
+            href={menuUrl}
             className="w-full max-w-lg mx-auto flex items-center justify-between bg-gradient-to-r from-teal-500 to-emerald-500 text-white rounded-2xl px-5 py-4 shadow-lg shadow-teal-500/25 active:scale-[0.98] transition-all"
           >
             <div className="flex items-center gap-3">
@@ -217,5 +225,19 @@ export default function MatchesPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function MatchesPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex items-center justify-center min-h-dvh bg-[#0a0e1a]">
+          <Loader2 className="w-8 h-8 animate-spin text-teal-400" />
+        </div>
+      }
+    >
+      <MatchesContent />
+    </Suspense>
   );
 }

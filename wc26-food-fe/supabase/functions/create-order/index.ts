@@ -7,6 +7,9 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type",
 }
 
+const PHONE_REGEX = /^0[35789]\d{8}$/
+const RATE_LIMIT_SECONDS = 180
+
 interface OrderItemInput {
   menuItemId: string
   quantity: number
@@ -19,6 +22,8 @@ interface CreateOrderBody {
   tableNumber: string
   items: OrderItemInput[]
   note?: string
+  lat?: number
+  lng?: number
 }
 
 function jsonResponse(
@@ -31,6 +36,17 @@ function jsonResponse(
   })
 }
 
+function haversineMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const R = 6371000
+  const toRad = (d: number) => (d * Math.PI) / 180
+  const dLat = toRad(lat2 - lat1)
+  const dLng = toRad(lng2 - lng1)
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2
+  return R * 2 * Math.asin(Math.sqrt(a))
+}
+
 // @ts-ignore
 Deno.serve(async (req: Request) => {
   // CORS preflight
@@ -40,34 +56,47 @@ Deno.serve(async (req: Request) => {
 
   try {
     const body: CreateOrderBody = await req.json()
-    const { name, phone, cafeId, tableNumber, items, note } = body
+    const { name, phone, cafeId, tableNumber, items, note, lat, lng } = body
 
     // ── Validation ──────────────────────────────────────────────
-    if (!phone?.trim()) {
+    const normalizedPhone = (phone ?? "").replace(/[\s\-]/g, "")
+    if (!normalizedPhone) {
       return jsonResponse({ success: false, error: "phone is required" }, 400)
+    }
+    if (!PHONE_REGEX.test(normalizedPhone)) {
+      return jsonResponse({ success: false, error: "Invalid phone number format" }, 400)
+    }
+    if (!name?.trim()) {
+      return jsonResponse({ success: false, error: "name is required" }, 400)
+    }
+    if (name.trim().length > 30) {
+      return jsonResponse({ success: false, error: "name must be 30 characters or fewer" }, 400)
     }
     if (!cafeId?.trim()) {
       return jsonResponse({ success: false, error: "cafeId is required" }, 400)
     }
     if (!tableNumber?.trim()) {
-      return jsonResponse(
-        { success: false, error: "tableNumber is required" },
-        400,
-      )
+      return jsonResponse({ success: false, error: "tableNumber is required" }, 400)
+    }
+    if (tableNumber.trim().length > 10) {
+      return jsonResponse({ success: false, error: "tableNumber must be 10 characters or fewer" }, 400)
+    }
+    if (note && note.length > 200) {
+      return jsonResponse({ success: false, error: "note must be 200 characters or fewer" }, 400)
     }
     if (!Array.isArray(items) || items.length === 0) {
-      return jsonResponse(
-        { success: false, error: "items must not be empty" },
-        400,
-      )
+      return jsonResponse({ success: false, error: "items must not be empty" }, 400)
     }
     for (const item of items) {
       if (!item.menuItemId || !item.quantity || item.quantity <= 0) {
         return jsonResponse(
-          {
-            success: false,
-            error: "Each item must have a valid menuItemId and quantity > 0",
-          },
+          { success: false, error: "Each item must have a valid menuItemId and quantity > 0" },
+          400,
+        )
+      }
+      if (item.quantity > 10) {
+        return jsonResponse(
+          { success: false, error: "Maximum quantity per item is 10" },
           400,
         )
       }
@@ -76,16 +105,16 @@ Deno.serve(async (req: Request) => {
     // ── Supabase service-role client ────────────────────────────
 
     const supabase = createClient(
-        // @ts-ignore
+      // @ts-ignore
       Deno.env.get("SUPABASE_URL")!,
-        // @ts-ignore
+      // @ts-ignore
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     )
 
-    // ── Verify cafe exists ──────────────────────────────────────
+    // ── Verify cafe exists + fetch geo coordinates ──────────────
     const { data: cafe, error: cafeError } = await supabase
       .from("cafes")
-      .select("id")
+      .select("id, lat, lng")
       .eq("id", cafeId)
       .single()
 
@@ -93,11 +122,25 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ success: false, error: "Cafe not found" }, 404)
     }
 
+    // ── C2: Server-side geo validation (200m radius) ────────────
+    if (cafe.lat !== null && cafe.lng !== null) {
+      if (typeof lat !== "number" || typeof lng !== "number") {
+        return jsonResponse({ success: false, error: "Location required for this cafe" }, 400)
+      }
+      const distance = haversineMeters(lat, lng, cafe.lat, cafe.lng)
+      if (distance > 200) {
+        return jsonResponse(
+          { success: false, error: `You are ${Math.round(distance)}m from the cafe. Must be within 200m.` },
+          403,
+        )
+      }
+    }
+
     // ── Customer: find or create by phone ───────────────────────
     const { data: existingCustomer } = await supabase
       .from("customers")
       .select("id")
-      .eq("phone", phone.trim())
+      .eq("phone", normalizedPhone)
       .single()
 
     let customerId: string
@@ -107,7 +150,7 @@ Deno.serve(async (req: Request) => {
     } else {
       const { data: newCustomer, error: customerErr } = await supabase
         .from("customers")
-        .insert({ name: (name || "").trim(), phone: phone.trim() })
+        .insert({ name: name.trim(), phone: normalizedPhone })
         .select("id")
         .single()
 
@@ -118,6 +161,21 @@ Deno.serve(async (req: Request) => {
         )
       }
       customerId = newCustomer.id
+    }
+
+    // ── W4: Rate limit — max 1 order per phone per 180 seconds ──
+    const rateLimitSince = new Date(Date.now() - RATE_LIMIT_SECONDS * 1000).toISOString()
+    const { count: recentCount } = await supabase
+      .from("orders")
+      .select("id", { count: "exact", head: true })
+      .eq("customer_id", customerId)
+      .gte("created_at", rateLimitSince)
+
+    if ((recentCount ?? 0) > 0) {
+      return jsonResponse(
+        { success: false, error: "Please wait 3 minutes before placing another order" },
+        429,
+      )
     }
 
     // ── Fetch menu items — NEVER trust frontend prices ──────────

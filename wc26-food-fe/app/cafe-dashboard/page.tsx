@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback, Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { supabase } from '@/src/lib/supabaseClient';
 import {
   RefreshCw,
@@ -12,6 +12,7 @@ import {
   BarChart3,
   TrendingUp,
   Clock,
+  LogOut,
 } from 'lucide-react';
 
 interface CafeInfo {
@@ -30,8 +31,8 @@ interface RecentOrder {
 }
 
 function CafeDashboardContent() {
-  const searchParams = useSearchParams();
-  const cafeId = searchParams.get('cafeId');
+  const router = useRouter();
+  const [cafeId, setCafeId] = useState<string | null>(null);
 
   const [cafe, setCafe] = useState<CafeInfo | null>(null);
   const [qrScanCount, setQrScanCount] = useState(0);
@@ -41,6 +42,19 @@ function CafeDashboardContent() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      const refId = user?.app_metadata?.reference_id as string | undefined;
+      setCafeId(refId ?? null);
+      if (!refId) setLoading(false);
+    });
+  }, []);
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    router.push('/login');
+  };
 
   const fetchDashboard = useCallback(
     async (isRefresh = false) => {
@@ -115,23 +129,20 @@ function CafeDashboardContent() {
     fetchDashboard();
   }, [fetchDashboard]);
 
-  // No cafeId provided
-  if (!cafeId) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-dvh px-6 text-center">
-        <BarChart3 size={48} className="text-muted mb-4 opacity-40" />
-        <h1 className="text-xl font-bold mb-2">Thiếu thông tin quán</h1>
-        <p className="text-muted text-sm">
-          Vui lòng truy cập với <code className="bg-gray-100 px-1.5 py-0.5 rounded text-xs font-mono">?cafeId=xxx</code>
-        </p>
-      </div>
-    );
-  }
-
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-dvh">
         <Loader2 className="w-8 h-8 animate-spin text-accent" />
+      </div>
+    );
+  }
+
+  if (!cafeId) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-dvh px-6 text-center">
+        <BarChart3 size={48} className="text-muted mb-4 opacity-40" />
+        <h1 className="text-xl font-bold mb-2">Không có quyền truy cập</h1>
+        <p className="text-muted text-sm">Tài khoản chưa được liên kết với quán nào.</p>
       </div>
     );
   }
@@ -153,14 +164,23 @@ function CafeDashboardContent() {
               <p className="text-xs text-muted">7 ngày gần nhất</p>
             </div>
           </div>
-          <button
-            onClick={() => fetchDashboard(true)}
-            disabled={refreshing}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-accent text-white text-sm font-semibold hover:bg-accent-hover active:scale-95 transition-all disabled:opacity-60"
-          >
-            <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
-            Làm mới
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => fetchDashboard(true)}
+              disabled={refreshing}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-accent text-white text-sm font-semibold hover:bg-accent-hover active:scale-95 transition-all disabled:opacity-60"
+            >
+              <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
+              Làm mới
+            </button>
+            <button
+              onClick={handleLogout}
+              className="p-2 rounded-xl hover:bg-gray-100 transition-colors text-muted"
+              title="Đăng xuất"
+            >
+              <LogOut size={18} />
+            </button>
+          </div>
         </div>
       </div>
 
