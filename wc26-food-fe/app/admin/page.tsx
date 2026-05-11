@@ -76,18 +76,35 @@ export default function AdminPage() {
   const [toggleError, setToggleError] = useState<string | null>(null);
   const [isTogglePending, startToggleTransition] = useTransition();
 
-  const fetchStats = useCallback(async () => {
-    const { data } = await supabase.from('orders').select('status, total_amount');
-    if (data) {
-      setStats({
-        revenue: data.filter((o) => o.status === 'CONFIRMED').reduce((s, o) => s + o.total_amount, 0),
-        pending: data.filter((o) => o.status === 'PENDING').length,
-        confirmed: data.filter((o) => o.status === 'CONFIRMED').length,
-      });
+  const fetchStats = useCallback(async (role: string | null, vid: string | null) => {
+    if (role === 'food_vendor' && vid) {
+      const { data } = await supabase
+        .from('order_items')
+        .select('price, quantity, order_id, orders!inner(status)');
+      if (data) {
+        type VendorItem = { price: number; quantity: number; order_id: string; orders: { status: string } };
+        const items = data as unknown as VendorItem[];
+        const pendingIds = new Set(items.filter((i) => i.orders.status === 'PENDING').map((i) => i.order_id));
+        const confirmedIds = new Set(items.filter((i) => i.orders.status === 'CONFIRMED').map((i) => i.order_id));
+        setStats({
+          revenue: items.filter((i) => i.orders.status === 'CONFIRMED').reduce((s, i) => s + i.price * i.quantity, 0),
+          pending: pendingIds.size,
+          confirmed: confirmedIds.size,
+        });
+      }
+    } else {
+      const { data } = await supabase.from('orders').select('status, total_amount');
+      if (data) {
+        setStats({
+          revenue: data.filter((o) => o.status === 'CONFIRMED').reduce((s, o) => s + o.total_amount, 0),
+          pending: data.filter((o) => o.status === 'PENDING').length,
+          confirmed: data.filter((o) => o.status === 'CONFIRMED').length,
+        });
+      }
     }
   }, []);
 
-  const fetchPage = useCallback(async (afterCursor: string | null) => {
+  const fetchPage = useCallback(async (afterCursor: string | null, _role: string | null, _vid: string | null) => {
     let query = supabase
       .from('orders')
       .select(`
@@ -106,13 +123,13 @@ export default function AdminPage() {
     return query;
   }, []);
 
-  const fetchOrders = useCallback(async (isRefresh = false) => {
+  const fetchOrders = useCallback(async (isRefresh = false, role: string | null = null, vid: string | null = null) => {
     if (isRefresh) setRefreshing(true);
     else setLoading(true);
     setError(null);
 
     try {
-      const [pageResult] = await Promise.all([fetchPage(null), fetchStats()]);
+      const [pageResult] = await Promise.all([fetchPage(null, role, vid), fetchStats(role, vid)]);
       const { data, error: fetchError } = pageResult;
 
       if (fetchError) {
@@ -136,7 +153,7 @@ export default function AdminPage() {
     setLoadingMore(true);
 
     try {
-      const { data, error: fetchError } = await fetchPage(cursor);
+      const { data, error: fetchError } = await fetchPage(cursor, userRole, vendorId);
       if (!fetchError && data) {
         const rows = data as OrderWithDetails[];
         setOrders((prev) => [...prev, ...rows]);
@@ -151,32 +168,29 @@ export default function AdminPage() {
   };
 
   useEffect(() => {
-    fetchOrders();
-  }, [fetchOrders]);
-
-  useEffect(() => {
-    supabase.auth.getUser().then(({ data: { user } }) => {
+    async function init() {
+      const { data: { user } } = await supabase.auth.getUser();
       const role = user?.app_metadata?.role ?? null;
+      const ref = user?.app_metadata?.reference_id as string | undefined;
       setUserRole(role);
-      if (role === 'food_vendor') {
-        const ref = user?.app_metadata?.reference_id as string | undefined;
-        if (ref) {
-          setVendorId(ref);
-          supabase
-            .from('vendors')
-            .select('name, is_open')
-            .eq('id', ref)
-            .single()
-            .then(({ data }) => {
-              if (data) {
-                setVendorName(data.name);
-                setVendorIsOpen(data.is_open);
-              }
-            });
+      let vid: string | null = null;
+      if (role === 'food_vendor' && ref) {
+        vid = ref;
+        setVendorId(ref);
+        const { data: vendorData } = await supabase
+          .from('vendors')
+          .select('name, is_open')
+          .eq('id', ref)
+          .single();
+        if (vendorData) {
+          setVendorName(vendorData.name);
+          setVendorIsOpen(vendorData.is_open);
         }
       }
-    });
-  }, []);
+      await fetchOrders(false, role, vid);
+    }
+    init();
+  }, [fetchOrders]);
 
   useEffect(() => {
     if (!toggleError) return;
@@ -258,7 +272,7 @@ export default function AdminPage() {
               </button>
             )}
             <button
-              onClick={() => fetchOrders(true)}
+              onClick={() => fetchOrders(true, userRole, vendorId)}
               disabled={refreshing}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-accent text-white text-sm font-semibold hover:bg-accent-hover active:scale-95 transition-all disabled:opacity-60"
             >
@@ -406,10 +420,12 @@ export default function AdminPage() {
                       <span className="text-muted">Quán: </span>
                       <span className="font-semibold">{order.cafes?.name || '—'}</span>
                     </div>
-                    <div>
-                      <span className="text-muted">Bếp: </span>
-                      <span className="font-semibold">{order.order_items[0]?.menu_items?.vendors?.name || '—'}</span>
-                    </div>
+                    {userRole !== 'food_vendor' && (
+                      <div>
+                        <span className="text-muted">Bếp: </span>
+                        <span className="font-semibold">{order.order_items[0]?.menu_items?.vendors?.name || '—'}</span>
+                      </div>
+                    )}
                   </div>
 
                   <div className="text-sm text-muted">
@@ -428,11 +444,18 @@ export default function AdminPage() {
 
                 {/* Order Footer */}
                 <div className="px-4 py-3 bg-gray-50 flex items-center justify-between border-t border-border/50">
-                  <span className="text-base font-bold text-accent">
-                    {order.total_amount.toLocaleString()}đ
-                  </span>
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-base font-bold text-accent">
+                      {userRole === 'food_vendor'
+                        ? order.order_items.reduce((s, oi) => s + oi.price * oi.quantity, 0).toLocaleString()
+                        : order.total_amount.toLocaleString()}đ
+                    </span>
+                    {userRole === 'food_vendor' && (
+                      <span className="text-xs text-muted">(phần của bếp)</span>
+                    )}
+                  </div>
 
-                  {order.status === 'PENDING' && (
+                  {order.status === 'PENDING' && userRole !== 'food_vendor' && (
                     <button
                       onClick={() => handleConfirm(order.id)}
                       disabled={confirmingId === order.id}
