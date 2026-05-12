@@ -80,7 +80,8 @@ export default function AdminPage() {
     if (role === 'food_vendor' && vid) {
       const { data } = await supabase
         .from('order_items')
-        .select('price, quantity, order_id, orders!inner(status)');
+        .select('price, quantity, order_id, menu_items!inner ( vendor_id ), orders!inner ( status )')
+        .filter('menu_items.vendor_id', 'eq', vid);
       if (data) {
         type VendorItem = { price: number; quantity: number; order_id: string; orders: { status: string } };
         const items = data as unknown as VendorItem[];
@@ -104,8 +105,24 @@ export default function AdminPage() {
     }
   }, []);
 
-  const fetchPage = useCallback(async (afterCursor: string | null, _role: string | null, _vid: string | null) => {
-    let query = supabase
+  const fetchPage = useCallback(async (afterCursor: string | null, role: string | null, vid: string | null) => {
+    if (role === 'food_vendor' && vid) {
+      let q = supabase
+        .from('orders')
+        .select(`
+          *,
+          customers ( name, phone ),
+          cafes ( name ),
+          order_items!inner ( quantity, price, menu_items!inner ( name, vendor_id, vendors ( name ) ) )
+        `)
+        .filter('order_items.menu_items.vendor_id', 'eq', vid)
+        .order('created_at', { ascending: false })
+        .limit(PAGE_SIZE);
+      if (afterCursor) q = q.lt('created_at', afterCursor);
+      return q;
+    }
+
+    let q = supabase
       .from('orders')
       .select(`
         *,
@@ -115,12 +132,8 @@ export default function AdminPage() {
       `)
       .order('created_at', { ascending: false })
       .limit(PAGE_SIZE);
-
-    if (afterCursor) {
-      query = query.lt('created_at', afterCursor);
-    }
-
-    return query;
+    if (afterCursor) q = q.lt('created_at', afterCursor);
+    return q;
   }, []);
 
   const fetchOrders = useCallback(async (isRefresh = false, role: string | null = null, vid: string | null = null) => {
@@ -420,22 +433,37 @@ export default function AdminPage() {
                       <span className="text-muted">Quán: </span>
                       <span className="font-semibold">{order.cafes?.name || '—'}</span>
                     </div>
-                    {userRole !== 'food_vendor' && (
-                      <div>
-                        <span className="text-muted">Bếp: </span>
-                        <span className="font-semibold">{order.order_items[0]?.menu_items?.vendors?.name || '—'}</span>
-                      </div>
-                    )}
                   </div>
 
-                  <div className="text-sm text-muted">
-                    {order.order_items.map((oi, idx) => (
-                      <span key={idx}>
-                        {oi.menu_items?.name || 'Món'} x{oi.quantity}
-                        {idx < order.order_items.length - 1 ? ', ' : ''}
-                      </span>
-                    ))}
-                  </div>
+                  {userRole !== 'food_vendor' ? (
+                    <div className="space-y-1">
+                      {Object.values(
+                        order.order_items.reduce<Record<string, { name: string; items: { name: string; qty: number }[] }>>(
+                          (acc, oi) => {
+                            const vName = oi.menu_items?.vendors?.name ?? 'Không rõ bếp';
+                            if (!acc[vName]) acc[vName] = { name: vName, items: [] };
+                            acc[vName].items.push({ name: oi.menu_items?.name ?? 'Món', qty: oi.quantity });
+                            return acc;
+                          },
+                          {}
+                        )
+                      ).map((v) => (
+                        <div key={v.name} className="text-sm">
+                          <span className="font-semibold text-foreground">🍳 {v.name}: </span>
+                          <span className="text-muted">{v.items.map((i) => `${i.name} x${i.qty}`).join(', ')}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-sm text-muted">
+                      {order.order_items.map((oi, idx) => (
+                        <span key={idx}>
+                          {oi.menu_items?.name || 'Món'} x{oi.quantity}
+                          {idx < order.order_items.length - 1 ? ', ' : ''}
+                        </span>
+                      ))}
+                    </div>
+                  )}
 
                   {order.note && (
                     <p className="text-xs text-muted italic">📝 {order.note}</p>
