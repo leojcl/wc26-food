@@ -83,6 +83,7 @@ export default function AdminPage() {
   const audioBufferRef = useRef<AudioBuffer | null>(null);
   const rawAudioRef = useRef<ArrayBuffer | null>(null);
   const soundEnabledRef = useRef(false);
+  const currentSourceRef = useRef<AudioBufferSourceNode | null>(null);
 
   const fetchStats = useCallback(async (role: string | null, vid: string | null) => {
     if (role === 'food_vendor' && vid) {
@@ -176,9 +177,12 @@ export default function AdminPage() {
     if (!ctx || ctx.state === 'closed' || !buffer) return;
     try {
       if (ctx.state === 'suspended') await ctx.resume();
+      try { currentSourceRef.current?.stop(); } catch { /* already ended */ }
       const source = ctx.createBufferSource();
+      currentSourceRef.current = source;
       source.buffer = buffer;
       source.connect(ctx.destination);
+      source.onended = () => { currentSourceRef.current = null; };
       source.start(0);
     } catch { /* silent */ }
   }, []);
@@ -187,6 +191,8 @@ export default function AdminPage() {
     if (soundEnabledRef.current) {
       soundEnabledRef.current = false;
       setSoundEnabled(false);
+      try { currentSourceRef.current?.stop(); } catch { /* already ended */ }
+      currentSourceRef.current = null;
       audioCtxRef.current?.suspend().catch(() => {});
       return;
     }
@@ -203,11 +209,14 @@ export default function AdminPage() {
       if (!audioBufferRef.current && rawAudioRef.current) {
         audioBufferRef.current = await ctx.decodeAudioData(rawAudioRef.current.slice(0));
       }
-      if (audioBufferRef.current) {
+      if (audioBufferRef.current && soundEnabledRef.current) {
+        try { currentSourceRef.current?.stop(); } catch { /* already ended */ }
         const source = ctx.createBufferSource();
+        currentSourceRef.current = source;
         source.buffer = audioBufferRef.current;
         source.connect(ctx.destination);
-        source.start(0);
+        source.onended = () => { currentSourceRef.current = null; };
+        source.start(0, 0, 3);
       }
     } catch {
       soundEnabledRef.current = false;
