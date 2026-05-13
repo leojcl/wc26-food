@@ -171,16 +171,13 @@ export default function AdminPage() {
 
   const playNotificationSound = useCallback(async () => {
     if (!soundEnabledRef.current) return;
+    const ctx = audioCtxRef.current;
+    const buffer = audioBufferRef.current;
+    if (!ctx || ctx.state === 'closed' || !buffer) return;
     try {
-      const ctx = audioCtxRef.current;
-      if (!ctx || ctx.state === 'closed') return;
       if (ctx.state === 'suspended') await ctx.resume();
-      if (!audioBufferRef.current && rawAudioRef.current) {
-        audioBufferRef.current = await ctx.decodeAudioData(rawAudioRef.current.slice(0));
-      }
-      if (!audioBufferRef.current) return;
       const source = ctx.createBufferSource();
-      source.buffer = audioBufferRef.current;
+      source.buffer = buffer;
       source.connect(ctx.destination);
       source.start(0);
     } catch { /* silent */ }
@@ -193,6 +190,8 @@ export default function AdminPage() {
       audioCtxRef.current?.suspend().catch(() => {});
       return;
     }
+    soundEnabledRef.current = true;
+    setSoundEnabled(true);
     try {
       let ctx = audioCtxRef.current;
       if (!ctx || ctx.state === 'closed') {
@@ -210,9 +209,10 @@ export default function AdminPage() {
         source.connect(ctx.destination);
         source.start(0);
       }
-      soundEnabledRef.current = true;
-      setSoundEnabled(true);
-    } catch { /* silent */ }
+    } catch {
+      soundEnabledRef.current = false;
+      setSoundEnabled(false);
+    }
   }, []);
 
   const loadMore = async () => {
