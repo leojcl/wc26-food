@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback, useTransition } from 'react';
+import { useEffect, useState, useCallback, useTransition, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/src/lib/supabaseClient';
 import {
@@ -16,6 +16,8 @@ import {
   ChevronDown,
   LogOut,
   X,
+  Bell,
+  BellOff,
 } from 'lucide-react';
 import { toggleVendorIsOpen } from './actions';
 
@@ -75,6 +77,12 @@ export default function AdminPage() {
   const [vendorIsOpen, setVendorIsOpen] = useState<boolean>(true);
   const [toggleError, setToggleError] = useState<string | null>(null);
   const [isTogglePending, startToggleTransition] = useTransition();
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const [newOrderIds, setNewOrderIds] = useState(new Set<string>());
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const audioBufferRef = useRef<AudioBuffer | null>(null);
+  const rawAudioRef = useRef<ArrayBuffer | null>(null);
+  const soundEnabledRef = useRef(false);
 
   const fetchStats = useCallback(async (role: string | null, vid: string | null) => {
     if (role === 'food_vendor' && vid) {
@@ -161,6 +169,52 @@ export default function AdminPage() {
     }
   }, [fetchPage, fetchStats]);
 
+  const playNotificationSound = useCallback(async () => {
+    if (!soundEnabledRef.current) return;
+    try {
+      const ctx = audioCtxRef.current;
+      if (!ctx || ctx.state === 'closed') return;
+      if (ctx.state === 'suspended') await ctx.resume();
+      if (!audioBufferRef.current && rawAudioRef.current) {
+        audioBufferRef.current = await ctx.decodeAudioData(rawAudioRef.current.slice(0));
+      }
+      if (!audioBufferRef.current) return;
+      const source = ctx.createBufferSource();
+      source.buffer = audioBufferRef.current;
+      source.connect(ctx.destination);
+      source.start(0);
+    } catch { /* silent */ }
+  }, []);
+
+  const handleToggleSound = useCallback(async () => {
+    if (soundEnabledRef.current) {
+      soundEnabledRef.current = false;
+      setSoundEnabled(false);
+      audioCtxRef.current?.suspend().catch(() => {});
+      return;
+    }
+    try {
+      let ctx = audioCtxRef.current;
+      if (!ctx || ctx.state === 'closed') {
+        ctx = new AudioContext();
+        audioCtxRef.current = ctx;
+        audioBufferRef.current = null;
+      }
+      if (ctx.state === 'suspended') await ctx.resume();
+      if (!audioBufferRef.current && rawAudioRef.current) {
+        audioBufferRef.current = await ctx.decodeAudioData(rawAudioRef.current.slice(0));
+      }
+      if (audioBufferRef.current) {
+        const source = ctx.createBufferSource();
+        source.buffer = audioBufferRef.current;
+        source.connect(ctx.destination);
+        source.start(0);
+      }
+      soundEnabledRef.current = true;
+      setSoundEnabled(true);
+    } catch { /* silent */ }
+  }, []);
+
   const loadMore = async () => {
     if (!cursor || loadingMore) return;
     setLoadingMore(true);
@@ -206,6 +260,80 @@ export default function AdminPage() {
   }, [fetchOrders]);
 
   useEffect(() => {
+    fetch('/audio/Am_thanh_don_hang_den.mp3')
+      .then((r) => r.arrayBuffer())
+      .then((buf) => {
+        rawAudioRef.current = buf;
+      })
+      .catch(() => {});
+    return () => {
+      audioCtxRef.current?.close().catch(() => {});
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!userRole) return;
+
+    const channel = supabase
+      .channel('orders-new-notifications')
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'orders' },
+        async (payload) => {
+          const inserted = payload.new as { id: string };
+
+          const getOrderDetails = async (): Promise<OrderWithDetails | null> => {
+            if (userRole === 'food_vendor' && vendorId) {
+              const { data } = await supabase
+                .from('orders')
+                .select(`
+                  *,
+                  customers ( name, phone ),
+                  cafes ( name ),
+                  order_items!inner ( quantity, price, menu_items!inner ( name, vendor_id, vendors ( name ) ) )
+                `)
+                .eq('id', inserted.id)
+                .filter('order_items.menu_items.vendor_id', 'eq', vendorId)
+                .maybeSingle();
+              return data as OrderWithDetails | null;
+            }
+            const { data } = await supabase
+              .from('orders')
+              .select(`
+                *,
+                customers ( name, phone ),
+                cafes ( name ),
+                order_items ( quantity, price, menu_items ( name, vendors ( name ) ) )
+              `)
+              .eq('id', inserted.id)
+              .maybeSingle();
+            return data as OrderWithDetails | null;
+          };
+
+          const newOrder = await getOrderDetails();
+          if (!newOrder) return;
+
+          setOrders((prev) => [newOrder, ...prev]);
+          setStats((prev) => ({ ...prev, pending: prev.pending + 1 }));
+          setNewOrderIds((prev) => new Set([...prev, newOrder.id]));
+          setTimeout(() => {
+            setNewOrderIds((prev) => {
+              const next = new Set(prev);
+              next.delete(newOrder.id);
+              return next;
+            });
+          }, 8000);
+          await playNotificationSound();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [userRole, vendorId, playNotificationSound]);
+
+  useEffect(() => {
     if (!toggleError) return;
     const t = setTimeout(() => setToggleError(null), 4000);
     return () => clearTimeout(t);
@@ -215,6 +343,7 @@ export default function AdminPage() {
     if (!vendorId || isTogglePending) return;
     const newState = !vendorIsOpen;
     setVendorIsOpen(newState);
+    if (!soundEnabledRef.current) void handleToggleSound();
     startToggleTransition(async () => {
       const result = await toggleVendorIsOpen(vendorId, newState);
       if (!result.success) {
@@ -291,6 +420,17 @@ export default function AdminPage() {
             >
               <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
               Làm mới
+            </button>
+            <button
+              onClick={handleToggleSound}
+              className={`p-2 rounded-xl transition-colors ${
+                soundEnabled
+                  ? 'bg-accent/10 text-accent'
+                  : 'hover:bg-gray-100 text-muted'
+              }`}
+              title={soundEnabled ? 'Tắt âm thông báo' : 'Bật âm thông báo (nhấn để kích hoạt)'}
+            >
+              {soundEnabled ? <Bell size={18} /> : <BellOff size={18} />}
             </button>
             <button
               onClick={handleLogout}
@@ -393,7 +533,11 @@ export default function AdminPage() {
             {orders.map((order) => (
               <div
                 key={order.id}
-                className="bg-surface rounded-xl border border-border/50 overflow-hidden"
+                className={`bg-surface rounded-xl border overflow-hidden transition-all duration-500 ${
+                  newOrderIds.has(order.id)
+                    ? 'border-accent ring-2 ring-accent/30 shadow-lg shadow-accent/20'
+                    : 'border-border/50'
+                }`}
               >
                 {/* Order Header */}
                 <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-2 border-b border-border/50">
