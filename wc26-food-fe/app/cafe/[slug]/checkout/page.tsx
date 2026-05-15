@@ -263,11 +263,11 @@ function CheckoutContent() {
             </div>
           </section>
 
-          {!orderingOpen && (
-            <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm px-4 py-3 rounded-xl text-center font-medium">
-              Vui lòng đặt món ăn vào khung giờ từ 10 giờ tối - 12 giờ trưa. Cảm ơn quý khách.
-            </div>
-          )}
+          {/*{!orderingOpen && (*/}
+          {/*  <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm px-4 py-3 rounded-xl text-center font-medium">*/}
+          {/*    Vui lòng đặt món ăn vào khung giờ từ 10 giờ tối - 12 giờ trưa. Cảm ơn quý khách.*/}
+          {/*  </div>*/}
+          {/*)}*/}
 
           {error && (
             <div className="bg-red-50 text-red-600 text-sm font-medium px-4 py-3 rounded-xl">
@@ -291,7 +291,7 @@ function CheckoutContent() {
               onBeforeGeoCheck={validateForm}
               onConfirmed={placeOrder}
               submitting={submitting}
-              disabled={items.length === 0 || !orderingOpen}
+              //disabled={items.length === 0 || !orderingOpen}
             />
           </div>
         </div>
