@@ -3,10 +3,11 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/src/lib/supabaseClient';
-import { ArrowLeft, QrCode, LocateFixed, Loader2 } from 'lucide-react';
+import { ArrowLeft, QrCode, LocateFixed, Loader2, Store } from 'lucide-react';
 import FormInput from '@/src/components/admin/FormInput';
 import SubmitButton from '@/src/components/admin/SubmitButton';
 import QRPreviewCard from '@/src/components/admin/QRPreviewCard';
+import VendorFormModal from '@/src/components/admin/VendorFormModal';
 
 
 interface CafeForm {
@@ -42,6 +43,7 @@ export default function AdminQRPage() {
     lat: '',
     lng: '',
   });
+  const [vendorModalOpen, setVendorModalOpen] = useState(false);
   const [gpsLoading, setGpsLoading] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<keyof CafeForm, string>>>({});
   const [submitting, setSubmitting] = useState(false);
@@ -176,8 +178,21 @@ export default function AdminQRPage() {
             <QrCode size={20} className="text-accent" />
             <h1 className="text-lg font-bold">Tạo QR Cafe</h1>
           </div>
+          <button
+            type="button"
+            onClick={() => setVendorModalOpen(true)}
+            className="flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-accent text-white text-sm font-semibold hover:bg-accent-hover active:scale-95 transition-all shadow-sm shadow-accent/20"
+          >
+            <Store size={15} />
+            Tạo Vendor
+          </button>
         </div>
       </div>
+
+      <VendorFormModal
+        open={vendorModalOpen}
+        onClose={() => setVendorModalOpen(false)}
+      />
 
       <div className="max-w-xl mx-auto px-4 py-6">
         {createdCafe ? (

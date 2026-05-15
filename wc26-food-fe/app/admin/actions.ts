@@ -1,6 +1,63 @@
 'use server';
 
 import { createSupabaseServerClient } from '@/src/lib/supabaseServer';
+import { createSupabaseAdminClient } from '@/src/lib/supabaseAdmin';
+
+// ── Shared validation constants ─────────────────────────────────────────────
+const PHONE_REGEX = /^0[35789]\d{8}$/;
+const normalizePhone = (p: string) => p.replace(/[\s\-]/g, '');
+
+export interface CreateVendorInput {
+  name: string;
+  phone: string;
+  address: string;
+}
+
+export interface CreateVendorResult {
+  success: boolean;
+  vendorId?: string;
+  error?: string;
+  fieldErrors?: Partial<Record<keyof CreateVendorInput, string>>;
+}
+
+export async function createVendor(input: CreateVendorInput): Promise<CreateVendorResult> {
+  const fieldErrors: Partial<Record<keyof CreateVendorInput, string>> = {};
+
+  const name = input.name.trim();
+  const phone = normalizePhone(input.phone.trim());
+  const address = input.address.trim();
+
+  if (!name) fieldErrors.name = 'Tên bếp là bắt buộc';
+  else if (name.length > 50) fieldErrors.name = 'Tên tối đa 50 ký tự';
+
+  if (!phone) fieldErrors.phone = 'Số điện thoại là bắt buộc';
+  else if (!PHONE_REGEX.test(phone)) fieldErrors.phone = 'Số điện thoại không hợp lệ (VD: 0912345678)';
+
+  if (!address) fieldErrors.address = 'Địa chỉ là bắt buộc';
+  else if (address.length > 100) fieldErrors.address = 'Địa chỉ tối đa 100 ký tự';
+
+  if (Object.keys(fieldErrors).length > 0) {
+    return { success: false, fieldErrors };
+  }
+
+  try {
+    const supabase = createSupabaseAdminClient();
+
+    const { data, error } = await supabase
+      .from('vendors')
+      .insert({ name, phone, address })
+      .select('id')
+      .single();
+
+    if (error || !data) {
+      return { success: false, error: 'Tạo vendor thất bại. Vui lòng thử lại.' };
+    }
+
+    return { success: true, vendorId: data.id };
+  } catch {
+    return { success: false, error: 'Lỗi máy chủ. Vui lòng thử lại.' };
+  }
+}
 
 export async function toggleVendorIsOpen(
   vendorId: string,
