@@ -59,6 +59,62 @@ export async function createVendor(input: CreateVendorInput): Promise<CreateVend
   }
 }
 
+// ── Menu Item ────────────────────────────────────────────────────────────────
+
+type MenuItemField = 'name' | 'price' | 'vendor_id';
+
+export interface CreateMenuItemState {
+  success: boolean;
+  error?: string;
+  fieldErrors?: Partial<Record<MenuItemField, string>>;
+  createdId?: string;
+  createdName?: string;
+}
+
+export async function createMenuItemAction(
+  _prevState: CreateMenuItemState,
+  formData: FormData,
+): Promise<CreateMenuItemState> {
+  const name = (formData.get('name') as string ?? '').trim();
+  const priceRaw = (formData.get('price') as string ?? '').trim();
+  const vendor_id = (formData.get('vendor_id') as string ?? '').trim();
+  const image_url = (formData.get('image_url') as string ?? '').trim() || null;
+
+  const fieldErrors: Partial<Record<MenuItemField, string>> = {};
+
+  if (!name) fieldErrors.name = 'Tên món là bắt buộc';
+  else if (name.length > 50) fieldErrors.name = 'Tên tối đa 50 ký tự';
+
+  const price = Number(priceRaw);
+  if (!priceRaw) fieldErrors.price = 'Giá là bắt buộc';
+  else if (isNaN(price) || price <= 0) fieldErrors.price = 'Giá phải là số dương';
+  else if (!Number.isInteger(price)) fieldErrors.price = 'Giá phải là số nguyên (VND)';
+
+  if (!vendor_id) fieldErrors.vendor_id = 'Vui lòng chọn vendor';
+
+  if (Object.keys(fieldErrors).length > 0) {
+    return { success: false, fieldErrors };
+  }
+
+  try {
+    const supabase = createSupabaseAdminClient();
+
+    const { data, error } = await supabase
+      .from('menu_items')
+      .insert({ name, price, vendor_id, image_url, status: 'ACTIVE' })
+      .select('id')
+      .single();
+
+    if (error || !data) {
+      return { success: false, error: 'Thêm món thất bại. Vui lòng thử lại.' };
+    }
+
+    return { success: true, createdId: data.id, createdName: name };
+  } catch {
+    return { success: false, error: 'Lỗi máy chủ. Vui lòng thử lại.' };
+  }
+}
+
 export async function toggleVendorIsOpen(
   vendorId: string,
   newIsOpen: boolean

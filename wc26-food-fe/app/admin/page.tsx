@@ -18,8 +18,10 @@ import {
   X,
   Bell,
   BellOff,
+  UtensilsCrossed,
 } from 'lucide-react';
 import { toggleVendorIsOpen } from './actions';
+import MenuItemForm from '@/src/components/admin/MenuItemForm';
 
 const PAGE_SIZE = 20;
 
@@ -77,6 +79,8 @@ export default function AdminPage() {
   const [vendorIsOpen, setVendorIsOpen] = useState<boolean>(true);
   const [toggleError, setToggleError] = useState<string | null>(null);
   const [isTogglePending, startToggleTransition] = useTransition();
+  const [menuModalOpen, setMenuModalOpen] = useState(false);
+  const [vendorList, setVendorList] = useState<{ id: string; name: string }[]>([]);
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [newOrderIds, setNewOrderIds] = useState(new Set<string>());
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -414,13 +418,26 @@ export default function AdminPage() {
           </div>
           <div className="flex items-center gap-2">
             {userRole === 'admin' && (
-              <button
-                onClick={() => router.push('/admin/qr')}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border-2 border-accent text-accent text-sm font-semibold hover:bg-accent/5 active:scale-95 transition-all"
-              >
-                <QrCode size={16} />
-                Tạo QR Cafe
-              </button>
+              <>
+                <button
+                  onClick={async () => {
+                    const { data } = await supabase.from('vendors').select('id, name').order('name');
+                    setVendorList(data ?? []);
+                    setMenuModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border-2 border-accent text-accent text-sm font-semibold hover:bg-accent/5 active:scale-95 transition-all"
+                >
+                  <UtensilsCrossed size={16} />
+                  Thêm Món
+                </button>
+                <button
+                  onClick={() => router.push('/admin/qr')}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border-2 border-accent text-accent text-sm font-semibold hover:bg-accent/5 active:scale-95 transition-all"
+                >
+                  <QrCode size={16} />
+                  Tạo QR Cafe
+                </button>
+              </>
             )}
             <button
               onClick={() => fetchOrders(true, userRole, vendorId)}
@@ -451,6 +468,28 @@ export default function AdminPage() {
           </div>
         </div>
       </div>
+
+      {/* ── Add Menu Item Modal ── */}
+      {menuModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 sm:p-6">
+          <div
+            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+            onClick={() => setMenuModalOpen(false)}
+            aria-hidden="true"
+          />
+          <div className="relative z-10 w-full max-w-md max-h-[90dvh] overflow-y-auto">
+            <button
+              type="button"
+              onClick={() => setMenuModalOpen(false)}
+              className="absolute top-3 right-3 z-10 p-1.5 rounded-lg bg-surface hover:bg-gray-100 transition-colors"
+              aria-label="Đóng"
+            >
+              <X size={18} className="text-muted" />
+            </button>
+            <MenuItemForm vendors={vendorList} />
+          </div>
+        </div>
+      )}
 
       {toggleError && (
         <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-3 rounded-xl bg-red-600 text-white text-sm font-medium shadow-lg max-w-sm w-[calc(100%-2rem)] animate-in fade-in slide-in-from-top-2">

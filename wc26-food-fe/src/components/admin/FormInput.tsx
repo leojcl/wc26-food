@@ -3,8 +3,8 @@
 interface FormInputProps {
   label: string;
   name: string;
-  value: string;
-  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  value?: string;
+  onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
   type?: string;
   placeholder?: string;
   required?: boolean;
@@ -31,6 +31,7 @@ export default function FormInput({
   min,
   onBlur,
 }: FormInputProps) {
+  const isControlled = value !== undefined;
   return (
     <div className="space-y-1.5">
       <label htmlFor={name} className="block text-sm font-semibold text-foreground">
@@ -41,8 +42,7 @@ export default function FormInput({
         id={name}
         name={name}
         type={type}
-        value={value}
-        onChange={onChange}
+        {...(isControlled ? { value, onChange } : {})}
         placeholder={placeholder}
         required={required}
         disabled={disabled}
