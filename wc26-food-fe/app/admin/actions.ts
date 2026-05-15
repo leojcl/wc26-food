@@ -115,6 +115,57 @@ export async function createMenuItemAction(
   }
 }
 
+// ── User Role Assignment ──────────────────────────────────────────────────────
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const VALID_ROLES = ['cafe_owner', 'food_vendor'] as const;
+type AssignableRole = (typeof VALID_ROLES)[number];
+type UserRoleField = 'user_id' | 'role' | 'reference_id';
+
+export interface AssignUserRoleState {
+  success: boolean;
+  error?: string;
+  fieldErrors?: Partial<Record<UserRoleField, string>>;
+}
+
+export async function assignUserRole(
+  _prevState: AssignUserRoleState,
+  formData: FormData,
+): Promise<AssignUserRoleState> {
+  const user_id = (formData.get('user_id') as string ?? '').trim();
+  const role = (formData.get('role') as string ?? '').trim();
+  const reference_id = (formData.get('reference_id') as string ?? '').trim();
+
+  const fieldErrors: Partial<Record<UserRoleField, string>> = {};
+
+  if (!user_id) fieldErrors.user_id = 'User ID là bắt buộc';
+  else if (!UUID_REGEX.test(user_id)) fieldErrors.user_id = 'User ID không đúng định dạng UUID';
+
+  if (!role) fieldErrors.role = 'Vai trò là bắt buộc';
+  else if (!VALID_ROLES.includes(role as AssignableRole)) fieldErrors.role = 'Vai trò không hợp lệ';
+
+  if (!reference_id) fieldErrors.reference_id = 'Vui lòng chọn quán / bếp';
+  else if (!UUID_REGEX.test(reference_id)) fieldErrors.reference_id = 'reference_id không hợp lệ';
+
+  if (Object.keys(fieldErrors).length > 0) return { success: false, fieldErrors };
+
+  try {
+    const supabase = createSupabaseAdminClient();
+
+    const { error } = await supabase
+      .from('user_roles')
+      .upsert({ user_id, role, reference_id }, { onConflict: 'user_id' });
+
+    if (error) {
+      return { success: false, error: 'Phân quyền thất bại. Vui lòng thử lại.' };
+    }
+
+    return { success: true };
+  } catch {
+    return { success: false, error: 'Lỗi máy chủ. Vui lòng thử lại.' };
+  }
+}
+
 export async function toggleVendorIsOpen(
   vendorId: string,
   newIsOpen: boolean

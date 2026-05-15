@@ -19,9 +19,11 @@ import {
   Bell,
   BellOff,
   UtensilsCrossed,
+  UserCog,
 } from 'lucide-react';
 import { toggleVendorIsOpen } from './actions';
 import MenuItemForm from '@/src/components/admin/MenuItemForm';
+import UserRoleModal from '@/src/components/admin/UserRoleModal';
 
 const PAGE_SIZE = 20;
 
@@ -81,6 +83,7 @@ export default function AdminPage() {
   const [isTogglePending, startToggleTransition] = useTransition();
   const [menuModalOpen, setMenuModalOpen] = useState(false);
   const [vendorList, setVendorList] = useState<{ id: string; name: string }[]>([]);
+  const [roleModalOpen, setRoleModalOpen] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [newOrderIds, setNewOrderIds] = useState(new Set<string>());
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -420,6 +423,13 @@ export default function AdminPage() {
             {userRole === 'admin' && (
               <>
                 <button
+                  onClick={() => setRoleModalOpen(true)}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border-2 border-accent text-accent text-sm font-semibold hover:bg-accent/5 active:scale-95 transition-all"
+                >
+                  <UserCog size={16} />
+                  Phân quyền
+                </button>
+                <button
                   onClick={async () => {
                     const { data } = await supabase.from('vendors').select('id, name').order('name');
                     setVendorList(data ?? []);
@@ -468,6 +478,8 @@ export default function AdminPage() {
           </div>
         </div>
       </div>
+
+      <UserRoleModal open={roleModalOpen} onClose={() => setRoleModalOpen(false)} />
 
       {/* ── Add Menu Item Modal ── */}
       {menuModalOpen && (
