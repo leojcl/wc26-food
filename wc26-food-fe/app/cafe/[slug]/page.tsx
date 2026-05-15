@@ -96,8 +96,25 @@ function CafeMenuContent() {
     );
   }
 
+  const MARQUEE_ITEM = '⚽ Cần hỗ trợ, vui lòng gọi: 070 2634 352 🏆';
+  const MARQUEE_REPEAT = 8;
+
   return (
     <div className="flex flex-col min-h-dvh pb-24">
+      {/* Support Marquee Banner */}
+      <div className="overflow-hidden bg-yellow-400 border-b-2 border-yellow-500 py-1.5 select-none">
+        <div className="flex whitespace-nowrap animate-marquee">
+          {Array.from({ length: MARQUEE_REPEAT }).map((_, i) => (
+            <span
+              key={i}
+              className="inline-block flex-shrink-0 text-black font-bold text-xs tracking-wide px-10"
+            >
+              {MARQUEE_ITEM}
+            </span>
+          ))}
+        </div>
+      </div>
+
       {/* Header */}
       <div className="bg-gradient-to-br from-green-600 to-green-700 text-white px-5 pt-10 pb-6">
         <div className="max-w-lg mx-auto">
