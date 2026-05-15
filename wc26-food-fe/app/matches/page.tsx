@@ -10,22 +10,11 @@ import { seedMatches, type Match } from '@/src/data/matches';
 import { useCartStore } from '@/src/store/cartStore';
 
 const TABS = [
-  { id: 'today', label: 'Hôm nay' },
   { id: 'upcoming', label: 'Sắp tới' },
   { id: 'results', label: 'Kết quả' },
 ];
 
 const REFRESH_COOLDOWN = 5 * 60; // 5 minutes in seconds
-
-function isToday(dateStr: string) {
-  const d = new Date(dateStr);
-  const now = new Date();
-  return (
-    d.getFullYear() === now.getFullYear() &&
-    d.getMonth() === now.getMonth() &&
-    d.getDate() === now.getDate()
-  );
-}
 
 function groupByDate(matches: Match[]) {
   const groups: Record<string, Match[]> = {};
@@ -57,7 +46,7 @@ function MatchesContent() {
     : '/';
 
   const [matches, setMatches] = useState<Match[]>(seedMatches);
-  const [activeTab, setActiveTab] = useState('today');
+  const [activeTab, setActiveTab] = useState('upcoming');
   const [refreshing, setRefreshing] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const cooldownRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -98,7 +87,6 @@ function MatchesContent() {
 
   // Filter matches by tab
   const filtered = matches.filter((m) => {
-    if (activeTab === 'today') return isToday(m.matchDate) || m.status === 'LIVE';
     if (activeTab === 'upcoming') return m.status === 'UPCOMING';
     if (activeTab === 'results') return m.status === 'FINISHED';
     return true;
@@ -155,9 +143,7 @@ function MatchesContent() {
             <p className="text-gray-500 font-medium">
               {activeTab === 'results'
                 ? 'Chưa có kết quả nào'
-                : activeTab === 'today'
-                  ? 'Không có trận đấu hôm nay'
-                  : 'Không có trận đấu sắp tới'}
+                : 'Không có trận đấu sắp tới'}
             </p>
           </div>
         ) : (
