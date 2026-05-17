@@ -212,7 +212,7 @@ function CheckoutContent() {
                   id="name"
                   type="text"
                   value={name}
-                  onChange={(e) => setName(e.target.value.slice(0, 50))}
+                  onChange={(e) => setName(e.target.value.slice(0, 30))}
                   placeholder="VD: Nguyễn Văn A"
                   required
                   className="w-full px-4 py-3 rounded-xl border border-border bg-surface text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent transition-colors"
@@ -241,7 +241,8 @@ function CheckoutContent() {
                   id="table"
                   type="text"
                   value={tableNumber}
-                  onChange={(e) => setTableNumber(e.target.value)}
+                  onChange={(e) => setTableNumber(e.target.value.slice(0, 10))}
+                  maxLength={10}
                   placeholder="VD: 5"
                   required
                   className="w-full px-4 py-3 rounded-xl border border-border bg-surface text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent transition-colors"

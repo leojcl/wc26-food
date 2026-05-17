@@ -687,7 +687,7 @@ export default function AdminPage() {
                     )}
                   </div>
 
-                  {order.status === 'PENDING' && userRole !== 'food_vendor' && (
+                  {order.status === 'PENDING' && userRole !== 'cafe_owner' && (
                     <button
                       onClick={() => handleConfirm(order.id)}
                       disabled={confirmingId === order.id}

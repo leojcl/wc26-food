@@ -21,6 +21,12 @@ export interface CreateVendorResult {
 }
 
 export async function createVendor(input: CreateVendorInput): Promise<CreateVendorResult> {
+  const authClient = await createSupabaseServerClient();
+  const { data: { user } } = await authClient.auth.getUser();
+  if (!user || user.app_metadata?.role !== 'admin') {
+    return { success: false, error: 'Unauthorized' };
+  }
+
   const fieldErrors: Partial<Record<keyof CreateVendorInput, string>> = {};
 
   const name = input.name.trim();
@@ -75,6 +81,12 @@ export async function createMenuItemAction(
   _prevState: CreateMenuItemState,
   formData: FormData,
 ): Promise<CreateMenuItemState> {
+  const authClient = await createSupabaseServerClient();
+  const { data: { user } } = await authClient.auth.getUser();
+  if (!user || user.app_metadata?.role !== 'admin') {
+    return { success: false, error: 'Unauthorized' };
+  }
+
   const name = (formData.get('name') as string ?? '').trim();
   const priceRaw = (formData.get('price') as string ?? '').trim();
   const vendor_id = (formData.get('vendor_id') as string ?? '').trim();
@@ -132,6 +144,12 @@ export async function assignUserRole(
   _prevState: AssignUserRoleState,
   formData: FormData,
 ): Promise<AssignUserRoleState> {
+  const authClient = await createSupabaseServerClient();
+  const { data: { user } } = await authClient.auth.getUser();
+  if (!user || user.app_metadata?.role !== 'admin') {
+    return { success: false, error: 'Unauthorized' };
+  }
+
   const user_id = (formData.get('user_id') as string ?? '').trim();
   const role = (formData.get('role') as string ?? '').trim();
   const reference_id = (formData.get('reference_id') as string ?? '').trim();
