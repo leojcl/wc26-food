@@ -173,7 +173,7 @@ Deno.serve(async (req: Request) => {
 
     if ((recentCount ?? 0) > 0) {
       return jsonResponse(
-        { success: false, error: "Please wait 3 minutes before placing another order" },
+        { success: false, error: "Quý khách vui lòng đặt món sau 3 phút nữa !" },
         429,
       )
     }

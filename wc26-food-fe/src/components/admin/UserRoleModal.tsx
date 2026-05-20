@@ -86,7 +86,7 @@ function UserRoleFormInner({ onSuccess }: { onSuccess: () => void }) {
       {/* User ID */}
       <div className="space-y-1.5">
         <label htmlFor="user_id" className="block text-sm font-semibold text-foreground">
-          Supabase User ID <span className="text-red-500">*</span>
+          User ID <span className="text-red-500">*</span>
         </label>
         <input
           id="user_id"
