@@ -48,7 +48,7 @@ Deno.serve(async (req: Request) => {
 
     // food_vendor MUST have a reference_id; without it the account is misconfigured
     if(role === 'food_vendor' && !referenceId){
-      return jsonResponse({ success: false, error: 'Forbidden'}, 4003);
+      return jsonResponse({ success: false, error: 'Forbidden'}, 403);
     }
 
     const { orderId } = await req.json();

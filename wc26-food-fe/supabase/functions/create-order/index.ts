@@ -183,7 +183,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: menuItems, error: menuErr } = await supabase
       .from("menu_items")
-      .select("id, price, status")
+      .select("id, price, status, vendors:vendor_id(is_open)")
       .in("id", menuItemIds)
 
     if (menuErr || !menuItems) {
@@ -211,6 +211,14 @@ Deno.serve(async (req: Request) => {
             error: `Menu item ${item.menuItemId} is not available`,
           },
           400,
+        )
+      }
+      // vendor closed check — vendor_id may be null (item has no vendor → allow)
+      const vendor = (mi as unknown as { vendors: { is_open: boolean } | null }).vendors
+      if (vendor !== null && vendor.is_open === false) {
+        return jsonResponse(
+            { success: false, error: `Menu item ${item.menuItemId} is currently unavailable` },
+            400,
         )
       }
     }
