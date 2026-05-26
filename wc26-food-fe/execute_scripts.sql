@@ -273,3 +273,7 @@ JOIN
 WHERE 1=1
  
   AND m.status = 'ACTIVE';
+
+
+postgresql://postgres.jqkaibxsmbihbnqypmlf:[YOUR-PASSWORD]@aws-1-ap-south-1.pooler.supabase.com:6543/postgres
+

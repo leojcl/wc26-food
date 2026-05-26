@@ -43,6 +43,14 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ success: false, error: 'Forbidden' }, 403);
     }
 
+    // guard misconfigured food_vendor accounts
+    const referenceId: string | undefined = user.app_metadata?.reference_id;
+
+    // food_vendor MUST have a reference_id; without it the account is misconfigured
+    if(role === 'food_vendor' && !referenceId){
+      return jsonResponse({ success: false, error: 'Forbidden'}, 4003);
+    }
+
     const { orderId } = await req.json();
 
     if (!orderId || typeof orderId !== 'string') {
@@ -64,6 +72,20 @@ Deno.serve(async (req: Request) => {
 
     if (fetchError || !order) {
       return jsonResponse({ success: false, error: 'Order not found' }, 404);
+    }
+
+    // Ownership guard — food_vendor may only confirm orders that contain their items
+    if (role === 'food_vendor') {
+      const { data: ownedItems, error: ownershipError } = await supabase
+          .from('order_items')
+          .select('id, menu_items!inner(vendor_id)')
+          .eq('order_id', orderId)
+          .eq('menu_items.vendor_id', referenceId!)
+          .limit(1);
+
+      if (ownershipError || !ownedItems || ownedItems.length === 0) {
+        return jsonResponse({ success: false, error: 'Forbidden' }, 403);
+      }
     }
 
     if (order.status !== 'PENDING') {

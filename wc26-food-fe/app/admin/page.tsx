@@ -223,7 +223,7 @@ export default function AdminPage() {
         source.buffer = audioBufferRef.current;
         source.connect(ctx.destination);
         source.onended = () => { currentSourceRef.current = null; };
-        source.start(0, 0, 3);
+        source.start(0, 0, 4);
       }
     } catch {
       soundEnabledRef.current = false;
