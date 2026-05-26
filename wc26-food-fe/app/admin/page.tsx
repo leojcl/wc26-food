@@ -385,11 +385,22 @@ export default function AdminPage() {
       setOrders((prev) =>
         prev.map((o) => (o.id === orderId ? { ...o, status: 'CONFIRMED' } : o))
       );
-      setStats((prev) => ({
-        revenue: prev.revenue + (orders.find((o) => o.id === orderId)?.total_amount ?? 0),
-        pending: prev.pending - 1,
-        confirmed: prev.confirmed + 1,
-      }));
+      setStats((prev) => {
+        const order = orders.find((o) => o.id === orderId);
+        const addedRevenue = userRole === 'food_vendor'
+            ? (order?.order_items.reduce((s, oi) => s + oi.price * oi.quantity, 0) ?? 0)
+            : (order?.total_amount ?? 0);
+        return {
+          revenue: prev.revenue + addedRevenue,
+          pending: prev.pending - 1,
+          confirmed: prev.confirmed + 1,
+        };
+      });
+      // setStats((prev) => ({
+      //   revenue: prev.revenue + (orders.find((o) => o.id === orderId)?.total_amount ?? 0),
+      //   pending: prev.pending - 1,
+      //   confirmed: prev.confirmed + 1,
+      // }));
     }
 
     setConfirmingId(null);
