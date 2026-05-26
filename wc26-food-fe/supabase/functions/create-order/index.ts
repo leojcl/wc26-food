@@ -101,6 +101,14 @@ Deno.serve(async (req: Request) => {
         )
       }
     }
+    // ── Ordering window: 22:00 – 06:00 Vietnam time (UTC+7) ────
+    const vtHour = (new Date().getUTCHours() + 7) % 24
+    if (!(vtHour >= 22 || vtHour < 6)) {
+      return jsonResponse(
+          { success: false, error: "Vui lòng đặt món ăn vào khung giờ từ 10 giờ tối - 6 giờ sáng." },
+          403,
+      )
+    }
 
     // ── Supabase service-role client ────────────────────────────
 
@@ -137,31 +145,43 @@ Deno.serve(async (req: Request) => {
     }
 
     // ── Customer: find or create by phone ───────────────────────
-    const { data: existingCustomer } = await supabase
-      .from("customers")
-      .select("id")
-      .eq("phone", normalizedPhone)
-      .maybeSingle()
+    // const { data: existingCustomer } = await supabase
+    //   .from("customers")
+    //   .select("id")
+    //   .eq("phone", normalizedPhone)
+    //   .maybeSingle()
+    //
+    // let customerId: string
+    //
+    // if (existingCustomer) {
+    //   customerId = existingCustomer.id
+    // } else {
+    //   const { data: newCustomer, error: customerErr } = await supabase
+    //     .from("customers")
+    //     .insert({ name: name.trim(), phone: normalizedPhone })
+    //     .select("id")
+    //     .single()
+    //
+    //   if (customerErr || !newCustomer) {
+    //     return jsonResponse(
+    //       { success: false, error: "Failed to create customer" },
+    //       500,
+    //     )
+    //   }
+    //   customerId = newCustomer.id
+    // }
 
-    let customerId: string
-
-    if (existingCustomer) {
-      customerId = existingCustomer.id
-    } else {
-      const { data: newCustomer, error: customerErr } = await supabase
+    // ── Customer: upsert by phone (atomic — safe under concurrent requests) ──
+    const { data: customer, error: customerErr } = await supabase
         .from("customers")
-        .insert({ name: name.trim(), phone: normalizedPhone })
+        .upsert({ name: name.trim(), phone: normalizedPhone }, { onConflict: "phone" })
         .select("id")
         .single()
 
-      if (customerErr || !newCustomer) {
-        return jsonResponse(
-          { success: false, error: "Failed to create customer" },
-          500,
-        )
-      }
-      customerId = newCustomer.id
+    if (customerErr || !customer) {
+      return jsonResponse({ success: false, error: "Failed to resolve customer" }, 500)
     }
+    const customerId = customer.id
 
     // ── W4: Rate limit — max 1 order per phone per 180 seconds ──
     const rateLimitSince = new Date(Date.now() - RATE_LIMIT_SECONDS * 1000).toISOString()

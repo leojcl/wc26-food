@@ -80,6 +80,7 @@ export default function AdminPage() {
   const [vendorName, setVendorName] = useState<string>('');
   const [vendorIsOpen, setVendorIsOpen] = useState<boolean>(true);
   const [toggleError, setToggleError] = useState<string | null>(null);
+  const [toggleSuccess, setToggleSuccess] = useState<string | null>(null);
   const [isTogglePending, startToggleTransition] = useTransition();
   const [menuModalOpen, setMenuModalOpen] = useState(false);
   const [vendorList, setVendorList] = useState<{ id: string; name: string }[]>([]);
@@ -355,15 +356,23 @@ export default function AdminPage() {
     return () => clearTimeout(t);
   }, [toggleError]);
 
+  useEffect(() => {
+    if (!toggleSuccess) return;
+    const t = setTimeout(() => setToggleSuccess(null), 3000);
+    return () => clearTimeout(t);
+  }, [toggleSuccess]);
+
   const handleToggleVendor = () => {
     if (!vendorId || isTogglePending) return;
     const newState = !vendorIsOpen;
     setVendorIsOpen(newState);
+    setToggleSuccess(newState ? '🟢 Bếp đã mở!' : '🔴 Bếp đã đóng!');
     if (!soundEnabledRef.current) void handleToggleSound();
     startToggleTransition(async () => {
       const result = await toggleVendorIsOpen(vendorId, newState);
       if (!result.success) {
         setVendorIsOpen(!newState);
+        setToggleSuccess(null);
         setToggleError(result.error ?? 'Cập nhật trạng thái thất bại.');
       }
     });
@@ -521,6 +530,11 @@ export default function AdminPage() {
             <X size={16} />
           </button>
         </div>
+      )}
+      {toggleSuccess && (
+          <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-3 rounded-xl bg-green-600 text-white text-sm font-medium shadow-lg max-w-sm w-[calc(100%-2rem)] animate-in fade-in slide-in-from-top-2">
+            <span className="flex-1">{toggleSuccess}</span>
+          </div>
       )}
 
       <div className="max-w-5xl mx-auto px-4 py-5 space-y-5">
