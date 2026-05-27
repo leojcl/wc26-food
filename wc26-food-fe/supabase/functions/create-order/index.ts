@@ -170,31 +170,77 @@ Deno.serve(async (req: Request) => {
     //   }
     //   customerId = newCustomer.id
     // }
+    // ── Customer: find-or-create, race-safe via unique constraint ──
+    let customerId: string
+    const {data: existingCustomer} = await supabase
+        .from("customers")
+        .select("id")
+        .eq("phone", normalizedPhone)
+        .maybeSingle()
+
+    if(existingCustomer){
+      customerId = existingCustomer.id
+    }else{
+      const { data: newCustomer, error: insertErr } = await supabase
+          .from("customers")
+          .insert({ name: name.trim(), phone: normalizedPhone })
+          .select("id")
+          .single()
+      if(insertErr){
+        // Race condition: another concurrent request inserted first — re-fetch
+        const { data: raceCustomer } = await supabase
+            .from("customers")
+            .select("id")
+            .eq("phone", normalizedPhone)
+            .maybeSingle()
+        if (!raceCustomer) {
+          return jsonResponse({ success: false, error: "Failed to resolve customer" }, 500)
+        }
+        customerId = raceCustomer.id
+      }else{
+        customerId = newCustomer.id
+      }
+    }
 
     // ── Customer: upsert by phone (atomic — safe under concurrent requests) ──
-    const { data: customer, error: customerErr } = await supabase
-        .from("customers")
-        .upsert({ name: name.trim(), phone: normalizedPhone }, { onConflict: "phone" })
-        .select("id")
-        .single()
-
-    if (customerErr || !customer) {
-      return jsonResponse({ success: false, error: "Failed to resolve customer" }, 500)
-    }
-    const customerId = customer.id
+    // const { data: customer, error: customerErr } = await supabase
+    //     .from("customers")
+    //     .upsert({ name: name.trim(), phone: normalizedPhone }, { onConflict: "phone" })
+    //     .select("id")
+    //     .single()
+    //
+    // if (customerErr || !customer) {
+    //   return jsonResponse({ success: false, error: "Failed to resolve customer" }, 500)
+    // }
 
     // ── W4: Rate limit — max 1 order per phone per 180 seconds ──
     const rateLimitSince = new Date(Date.now() - RATE_LIMIT_SECONDS * 1000).toISOString()
-    const { count: recentCount } = await supabase
-      .from("orders")
-      .select("id", { count: "exact", head: true })
-      .eq("customer_id", customerId)
-      .gte("created_at", rateLimitSince)
+    // const { count: recentCount } = await supabase
+    //   .from("orders")
+    //   .select("id", { count: "exact", head: true })
+    //   .eq("customer_id", customerId)
+    //   .gte("created_at", rateLimitSince)
+    //
+    // if ((recentCount ?? 0) > 0) {
+    //   return jsonResponse(
+    //     { success: false, error: "Quý khách vui lòng đặt món sau 3 phút nữa !" },
+    //     429,
+    //   )
+    // }
+    const {data: recentOrders, error: rateLimitErr} = await supabase
+        .from("orders")
+        .select("id")
+        .eq("customer_id", customerId)
+        .gte("created_at", rateLimitSince)
+        .limit(1)
 
-    if ((recentCount ?? 0) > 0) {
+    if(rateLimitErr){
+      return jsonResponse({ success: false, error: "Internal server error" }, 500)
+    }
+    if(recentOrders && recentOrders.length > 0){
       return jsonResponse(
-        { success: false, error: "Quý khách vui lòng đặt món sau 3 phút nữa !" },
-        429,
+          { success: false, error: "Quý khách vui lòng đặt món sau 3 phút nữa !" },
+          429,
       )
     }
 
