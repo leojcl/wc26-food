@@ -98,12 +98,14 @@ function CheckoutContent() {
         },
       });
 
-      if (fnError) throw new Error('Đặt hàng thất bại');
+      const result = data as { success?: boolean; orderId?: string; error?: string } | null;
 
-      const result = data as { success: boolean; orderId?: string; error?: string };
+      if (fnError) throw new Error(result?.error || fnError.message || 'Đặt hàng thất bại');
 
-      if (!result.success) {
-        throw new Error(result.error || 'Đặt hàng thất bại');
+      // const result = data as { success: boolean; orderId?: string; error?: string };
+
+      if (!result?.success) {
+        throw new Error(result?.error || 'Đặt hàng thất bại');
       }
 
       clearCart();

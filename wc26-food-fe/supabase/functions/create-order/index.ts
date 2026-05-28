@@ -88,7 +88,7 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ success: false, error: "items must not be empty" }, 400)
     }
     for (const item of items) {
-      if (!item.menuItemId || !item.quantity || item.quantity <= 0) {
+      if (!item.menuItemId || !Number.isInteger(item.quantity) || item.quantity <= 0) {
         return jsonResponse(
           { success: false, error: "Each item must have a valid menuItemId and quantity > 0" },
           400,
@@ -100,6 +100,15 @@ Deno.serve(async (req: Request) => {
           400,
         )
       }
+      if (items.length > 30) {
+        return jsonResponse({ success: false, error: "Too many items" }, 400)
+      }
+    }
+
+    const uniqueMenuItemIds = new Set(items.map((item) => item.menuItemId))
+
+    if (uniqueMenuItemIds.size !== items.length) {
+      return jsonResponse({ success: false, error: "Duplicate menu items are not allowed" }, 400)
     }
     // ── Ordering window: 22:00 – 06:00 Vietnam time (UTC+7) ────
     const vtHour = (new Date().getUTCHours() + 7) % 24
