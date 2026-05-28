@@ -227,20 +227,39 @@ Deno.serve(async (req: Request) => {
     //     429,
     //   )
     // }
-    const {data: recentOrders, error: rateLimitErr} = await supabase
+    // const {data: recentOrders, error: rateLimitErr} = await supabase
+    //     .from("orders")
+    //     .select("id")
+    //     .eq("customer_id", customerId)
+    //     .gte("created_at", rateLimitSince)
+    //     .limit(1)
+    //
+    // if(rateLimitErr){
+    //   return jsonResponse({ success: false, error: "Internal server error" }, 500)
+    // }
+    // if(recentOrders && recentOrders.length > 0){
+    //   return jsonResponse(
+    //       { success: false, error: "Quý khách vui lòng đặt món sau 3 phút nữa !" },
+    //       429,
+    //   )
+    // }
+    const { data: pendingOrders, error: pendingOrderErr } = await supabase
         .from("orders")
         .select("id")
         .eq("customer_id", customerId)
-        .gte("created_at", rateLimitSince)
+        .eq("cafe_id", cafeId)
+        .eq("table_number", tableNumber.trim())
+        .eq("status", "PENDING")
         .limit(1)
 
-    if(rateLimitErr){
+    if (pendingOrderErr) {
       return jsonResponse({ success: false, error: "Internal server error" }, 500)
     }
-    if(recentOrders && recentOrders.length > 0){
+
+    if (pendingOrders && pendingOrders.length > 0) {
       return jsonResponse(
-          { success: false, error: "Quý khách vui lòng đặt món sau 3 phút nữa !" },
-          429,
+          { success: false, error: "Bạn đã có đơn đang chờ xác nhận tại bàn này." },
+          409,
       )
     }
 
