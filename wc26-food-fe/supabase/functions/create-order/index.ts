@@ -47,6 +47,12 @@ function haversineMeters(lat1: number, lng1: number, lat2: number, lng2: number)
   return R * 2 * Math.asin(Math.sqrt(a))
 }
 
+function isVendorClosed(vendors: { is_open: boolean } | { is_open: boolean }[] | null): boolean {
+  if (vendors === null) return false
+  if (Array.isArray(vendors)) return vendors.some((vendor) => vendor.is_open === false)
+  return vendors.is_open === false
+}
+
 // @ts-ignore
 Deno.serve(async (req: Request) => {
   // CORS preflight
@@ -308,11 +314,11 @@ Deno.serve(async (req: Request) => {
         )
       }
       // vendor closed check — vendor_id may be null (item has no vendor → allow)
-      const vendor = (mi as unknown as { vendors: { is_open: boolean } | null }).vendors
-      if (vendor !== null && vendor.is_open === false) {
+      const vendors = (mi as unknown as { vendors: { is_open: boolean } | { is_open: boolean }[] | null }).vendors
+      if (isVendorClosed(vendors)) {
         return jsonResponse(
-            { success: false, error: `Menu item ${item.menuItemId} is currently unavailable` },
-            400,
+            { success: false, error: "Quán đã đóng cửa, vui lòng chọn món khác." },
+            200,
         )
       }
     }

@@ -10,7 +10,13 @@ import { isOrderingOpen } from '@/src/lib/isOrderingOpen';
 import { MapPin, Loader2, Trophy } from 'lucide-react';
 import Link from 'next/link';
 
-type MenuItemWithVendor = MenuItem & { vendors: { is_open: boolean } | null };
+type MenuItemWithVendor = MenuItem & { vendors: { is_open: boolean } | { is_open: boolean }[] | null };
+
+const isVendorClosed = (item: MenuItemWithVendor) => {
+  if (item.vendors === null) return false;
+  if (Array.isArray(item.vendors)) return item.vendors.some((vendor) => vendor.is_open === false);
+  return item.vendors.is_open === false;
+};
 
 function CafeMenuContent() {
   const params = useParams();
@@ -67,7 +73,11 @@ function CafeMenuContent() {
           return;
         }
 
-        setMenuItems((items as MenuItemWithVendor[]) || []);
+        const availableItems = ((items as MenuItemWithVendor[]) || []).filter(
+          (item) => !isVendorClosed(item)
+        );
+
+        setMenuItems(availableItems);
       } catch {
         setError('Không thể kết nối. Vui lòng thử lại.');
       } finally {
@@ -163,7 +173,7 @@ function CafeMenuContent() {
               <MenuItemCard
                 key={item.id}
                 item={item}
-                vendorClosed={item.vendors !== null && item.vendors.is_open === false}
+                vendorClosed={isVendorClosed(item)}
                 orderingClosed={!orderingOpen}
               />
             ))}
