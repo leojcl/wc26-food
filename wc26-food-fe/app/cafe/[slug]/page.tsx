@@ -10,12 +10,16 @@ import { isOrderingOpen } from '@/src/lib/isOrderingOpen';
 import { MapPin, Loader2, Trophy } from 'lucide-react';
 import Link from 'next/link';
 
-type MenuItemWithVendor = MenuItem & { vendors: { is_open: boolean } | { is_open: boolean }[] | null };
+type MenuItemWithVendor = MenuItem & {
+  vendor_id: string | null;
+  vendors: { is_open: boolean } | { is_open: boolean }[] | null;
+};
 
-const isVendorClosed = (item: MenuItemWithVendor) => {
+const isVendorOpen = (item: MenuItemWithVendor) => {
+  if (item.vendor_id === null) return true;
   if (item.vendors === null) return false;
-  if (Array.isArray(item.vendors)) return item.vendors.some((vendor) => vendor.is_open === false);
-  return item.vendors.is_open === false;
+  if (Array.isArray(item.vendors)) return item.vendors.some((vendor) => vendor.is_open === true);
+  return item.vendors.is_open === true;
 };
 
 function CafeMenuContent() {
@@ -73,9 +77,7 @@ function CafeMenuContent() {
           return;
         }
 
-        const availableItems = ((items as MenuItemWithVendor[]) || []).filter(
-          (item) => !isVendorClosed(item)
-        );
+        const availableItems = ((items as MenuItemWithVendor[]) || []).filter(isVendorOpen);
 
         setMenuItems(availableItems);
       } catch {
@@ -173,7 +175,7 @@ function CafeMenuContent() {
               <MenuItemCard
                 key={item.id}
                 item={item}
-                vendorClosed={isVendorClosed(item)}
+                vendorClosed={!isVendorOpen(item)}
                 orderingClosed={!orderingOpen}
               />
             ))}
