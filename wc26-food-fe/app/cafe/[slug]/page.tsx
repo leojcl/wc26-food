@@ -1,13 +1,13 @@
 'use client';
 
-import { useEffect, useState, Suspense } from 'react';
+import { useCallback, useEffect, useState, Suspense } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import { supabase } from '@/src/lib/supabaseClient';
 import { Cafe, MenuItem } from '@/src/types';
 import MenuItemCard from '@/src/components/MenuItemCard';
 import CartBar from '@/src/components/CartBar';
 import { isOrderingOpen } from '@/src/lib/isOrderingOpen';
-import { MapPin, Loader2, Trophy } from 'lucide-react';
+import { MapPin, Loader2, RefreshCw, Trophy } from 'lucide-react';
 import Link from 'next/link';
 
 type MenuItemWithVendor = MenuItem & {
@@ -31,8 +31,38 @@ function CafeMenuContent() {
   const [cafe, setCafe] = useState<Cafe | null>(null);
   const [menuItems, setMenuItems] = useState<MenuItemWithVendor[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshingMenu, setRefreshingMenu] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [orderingOpen] = useState<boolean>(() => isOrderingOpen());
+
+  const fetchMenuItems = useCallback(async () => {
+    const { data: items, error: itemsError } = await supabase
+      .from('menu_items')
+      .select('*, vendors:vendor_id(is_open)')
+      //.eq('cafe_id', cafeData.id)
+      .eq('status', 'ACTIVE');
+
+    if (itemsError) {
+      throw new Error('Tải thực đơn thất bại');
+    }
+
+    const availableItems = ((items as MenuItemWithVendor[]) || []).filter(isVendorOpen);
+
+    setMenuItems(availableItems);
+  }, []);
+
+  const refreshMenuItems = async () => {
+    setRefreshingMenu(true);
+    setError(null);
+
+    try {
+      await fetchMenuItems();
+    } catch {
+      setError('Tải thực đơn thất bại');
+    } finally {
+      setRefreshingMenu(false);
+    }
+  };
 
   useEffect(() => {
     if (!slug) {
@@ -65,21 +95,7 @@ function CafeMenuContent() {
           body: { cafeId: cafeData.id },
         }).catch(() => {});
 
-        const { data: items, error: itemsError } = await supabase
-          .from('menu_items')
-          .select('*, vendors:vendor_id(is_open)')
-          //.eq('cafe_id', cafeData.id)
-          .eq('status', 'ACTIVE');
-
-        if (itemsError) {
-          setError('Tải thực đơn thất bại');
-          setLoading(false);
-          return;
-        }
-
-        const availableItems = ((items as MenuItemWithVendor[]) || []).filter(isVendorOpen);
-
-        setMenuItems(availableItems);
+        await fetchMenuItems();
       } catch {
         setError('Không thể kết nối. Vui lòng thử lại.');
       } finally {
@@ -88,7 +104,7 @@ function CafeMenuContent() {
     }
 
     fetchData();
-  }, [slug]);
+  }, [fetchMenuItems, slug]);
 
   if (loading) {
     return (
@@ -144,13 +160,24 @@ function CafeMenuContent() {
                 </div>
               )}
             </div>
-            <Link
-              href={`/matches?cafe=${encodeURIComponent(slug)}${table ? `&table=${encodeURIComponent(table)}` : ''}`}
-              className="shrink-0 flex items-center gap-1.5 bg-white/15 backdrop-blur-sm text-white text-xs font-semibold px-3 py-2 rounded-xl border border-white/20 active:scale-95 transition-all"
-            >
-              <Trophy size={14} />
-              Lịch Thi Đấu
-            </Link>
+            <div className="shrink-0 flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={refreshMenuItems}
+                disabled={refreshingMenu}
+                className="flex items-center justify-center gap-1.5 bg-white/15 backdrop-blur-sm text-white text-xs font-semibold px-3 py-2 rounded-xl border border-white/20 active:scale-95 transition-all disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100"
+              >
+                <RefreshCw size={14} className={refreshingMenu ? 'animate-spin' : ''} />
+                Làm mới món
+              </button>
+              <Link
+                href={`/matches?cafe=${encodeURIComponent(slug)}${table ? `&table=${encodeURIComponent(table)}` : ''}`}
+                className="flex items-center justify-center gap-1.5 bg-white/15 backdrop-blur-sm text-white text-xs font-semibold px-3 py-2 rounded-xl border border-white/20 active:scale-95 transition-all"
+              >
+                <Trophy size={14} />
+                Lịch Thi Đấu
+              </Link>
+            </div>
           </div>
         </div>
       </div>
