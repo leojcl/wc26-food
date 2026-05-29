@@ -159,32 +159,6 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    // ── Customer: find or create by phone ───────────────────────
-    // const { data: existingCustomer } = await supabase
-    //   .from("customers")
-    //   .select("id")
-    //   .eq("phone", normalizedPhone)
-    //   .maybeSingle()
-    //
-    // let customerId: string
-    //
-    // if (existingCustomer) {
-    //   customerId = existingCustomer.id
-    // } else {
-    //   const { data: newCustomer, error: customerErr } = await supabase
-    //     .from("customers")
-    //     .insert({ name: name.trim(), phone: normalizedPhone })
-    //     .select("id")
-    //     .single()
-    //
-    //   if (customerErr || !newCustomer) {
-    //     return jsonResponse(
-    //       { success: false, error: "Failed to create customer" },
-    //       500,
-    //     )
-    //   }
-    //   customerId = newCustomer.id
-    // }
     // ── Customer: find-or-create, race-safe via unique constraint ──
     let customerId: string
     const {data: existingCustomer} = await supabase
@@ -217,53 +191,12 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    // ── Customer: upsert by phone (atomic — safe under concurrent requests) ──
-    // const { data: customer, error: customerErr } = await supabase
-    //     .from("customers")
-    //     .upsert({ name: name.trim(), phone: normalizedPhone }, { onConflict: "phone" })
-    //     .select("id")
-    //     .single()
-    //
-    // if (customerErr || !customer) {
-    //   return jsonResponse({ success: false, error: "Failed to resolve customer" }, 500)
-    // }
-
-    // ── W4: Rate limit — max 1 order per phone per 180 seconds ──
-    const rateLimitSince = new Date(Date.now() - RATE_LIMIT_SECONDS * 1000).toISOString()
-    // const { count: recentCount } = await supabase
-    //   .from("orders")
-    //   .select("id", { count: "exact", head: true })
-    //   .eq("customer_id", customerId)
-    //   .gte("created_at", rateLimitSince)
-    //
-    // if ((recentCount ?? 0) > 0) {
-    //   return jsonResponse(
-    //     { success: false, error: "Quý khách vui lòng đặt món sau 3 phút nữa !" },
-    //     429,
-    //   )
-    // }
-    // const {data: recentOrders, error: rateLimitErr} = await supabase
-    //     .from("orders")
-    //     .select("id")
-    //     .eq("customer_id", customerId)
-    //     .gte("created_at", rateLimitSince)
-    //     .limit(1)
-    //
-    // if(rateLimitErr){
-    //   return jsonResponse({ success: false, error: "Internal server error" }, 500)
-    // }
-    // if(recentOrders && recentOrders.length > 0){
-    //   return jsonResponse(
-    //       { success: false, error: "Quý khách vui lòng đặt món sau 3 phút nữa !" },
-    //       429,
-    //   )
-    // }
     const { data: pendingOrders, error: pendingOrderErr } = await supabase
         .from("orders")
         .select("id")
         .eq("customer_id", customerId)
         .eq("cafe_id", cafeId)
-        .eq("table_number", tableNumber.trim())
+        // .eq("table_number", tableNumber.trim())
         .eq("status", "PENDING")
         .limit(1)
 
@@ -273,8 +206,8 @@ Deno.serve(async (req: Request) => {
 
     if (pendingOrders && pendingOrders.length > 0) {
       return jsonResponse(
-          { success: false, error: "Bạn đã có đơn đang chờ xác nhận tại bàn này." },
-          409,
+          { success: false, error: "Bạn đã có đơn hàng đang chờ xác nhận. Vui lòng đợi quán xác nhận bạn nhé." },
+          200,
       )
     }
 
