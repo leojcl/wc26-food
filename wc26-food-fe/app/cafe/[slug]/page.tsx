@@ -186,11 +186,11 @@ function CafeMenuContent() {
       <div className="flex-1 px-4 py-5 max-w-lg mx-auto w-full">
         <h2 className="text-lg font-bold mb-4">Thực Đơn 🔥</h2>
 
-        {!orderingOpen && (
-          <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm px-4 py-3 rounded-xl mb-4 text-center font-medium">
-            Vui lòng đặt món ăn vào khung giờ từ 10 giờ tối - 6 giờ sáng. Cảm ơn quý khách.
-          </div>
-        )}
+        {/*{!orderingOpen && (*/}
+        {/*  <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm px-4 py-3 rounded-xl mb-4 text-center font-medium">*/}
+        {/*    Vui lòng đặt món ăn vào khung giờ từ 10 giờ tối - 6 giờ sáng. Cảm ơn quý khách.*/}
+        {/*  </div>*/}
+        {/*)}*/}
 
         {menuItems.length === 0 ? (
           <div className="text-center py-12 text-muted">
@@ -203,7 +203,7 @@ function CafeMenuContent() {
                 key={item.id}
                 item={item}
                 vendorClosed={!isVendorOpen(item)}
-                orderingClosed={!orderingOpen}
+                // orderingClosed={!orderingOpen}
               />
             ))}
           </div>
