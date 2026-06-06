@@ -146,13 +146,14 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ success: false, error: "Duplicate menu items are not allowed" }, 400)
     }
     // ── Ordering window: 22:00 – 06:00 Vietnam time (UTC+7) ────
-    const vtHour = (new Date().getUTCHours() + 7) % 24
-    if (!(vtHour >= 22 || vtHour < 6)) {
-      return jsonResponse(
-          { success: false, error: "Vui lòng đặt món ăn vào khung giờ từ 10 giờ tối - 6 giờ sáng." },
-          403,
-      )
-    }
+    // TEMPORARILY DISABLED FOR TESTING — RESTORE BEFORE PRODUCTION
+    // const vtHour = (new Date().getUTCHours() + 7) % 24
+    // if (!(vtHour >= 22 || vtHour < 6)) {
+    //   return jsonResponse(
+    //       { success: false, error: "Vui lòng đặt món ăn vào khung giờ từ 10 giờ tối - 6 giờ sáng." },
+    //       403,
+    //   )
+    // }
 
     // ── Supabase service-role client ────────────────────────────
 
