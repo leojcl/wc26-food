@@ -26,8 +26,8 @@ Deno.serve(async (req: Request) => {
 
   try {
     const { cafeId } = await req.json()
-
-    if (!cafeId) {
+    const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+    if (!cafeId || typeof cafeId != 'string' || !UUID.test(cafeId)) {
       // No cafeId → still return success (non-blocking requirement)
       return jsonResponse({ success: true })
     }
@@ -38,6 +38,9 @@ Deno.serve(async (req: Request) => {
         // @ts-ignore
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     )
+
+    const { data: cafe } = await supabase.from("cafes").select("id").eq("id", cafeId).maybeSingle()
+    if (!cafe) return jsonResponse({ success: true })
 
     // Insert QR scan record — ignore errors per spec
     await supabase

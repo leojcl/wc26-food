@@ -221,6 +221,20 @@ Deno.serve(async (req: Request) => {
       }
     }
 
+    const cutoff = new Date(Date.now() - RATE_LIMIT_SECONDS * 1000).toISOString()
+    const { data: recentOrders } = await supabase
+        .from("orders")
+        .select("id")
+        .eq("customer_id", customerId)
+        .gte("created_at", cutoff)
+        .limit(1)
+    if (recentOrders && recentOrders.length > 0) {
+      return jsonResponse(
+          { success: false, error: "Bạn vừa đặt món. Vui lòng đợi vài phút trước khi đặt tiếp nhé." },
+          200,
+      )
+    }
+
     const { data: pendingOrders, error: pendingOrderErr } = await supabase
         .from("orders")
         .select("id")
@@ -346,13 +360,14 @@ Deno.serve(async (req: Request) => {
         .join("\n")
       const formattedTotal = `${totalAmount.toLocaleString("vi-VN")}đ`
       const shortOrderId = String(order.id).slice(0, 8)
+      const esc = (s: string) => s.replace(/([_*[\]()~`>#+\-=|{}.!\\])/g, "\\$1")
       const message =
         `🚨 *ĐƠN HÀNG MỚI!* 🚨\n\n` +
         `🧾 Mã đơn: #${shortOrderId}\n` +
-        `👤 Khách: ${name.trim()} - ${normalizedPhone}\n` +
-        `🪑 Bàn: ${tableNumber.trim()}\n` +
+        `👤 Khách: ${esc(name.trim())} - ${normalizedPhone}\n` +
+        `🪑 Bàn: ${esc(tableNumber.trim())}\n` +
         `🍽️ Món ăn:\n${itemLines}\n` +
-        (note?.trim() ? `📝 Ghi chú: ${note.trim()}\n` : "") +
+        (note?.trim() ? `📝 Ghi chú: ${esc(note.trim())}\n` : "") +
         `💰 Tổng tiền: *${formattedTotal}*`
 
       // Run after the response is sent so checkout latency is unaffected.
