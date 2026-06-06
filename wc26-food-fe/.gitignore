@@ -33,6 +33,9 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 
+# supabase edge function secrets (Telegram bot token, etc.)
+supabase/functions/.env
+
 # vercel
 .vercel
 

@@ -36,6 +36,35 @@ function jsonResponse(
   })
 }
 
+/**
+ * Reusable Telegram Bot notification helper.
+ * Sends a Markdown-formatted message to a chat via the Telegram Bot API.
+ * The bot token is read from the TELEGRAM_BOT_TOKEN environment variable.
+ * Throws on failure — callers are responsible for catching (fire-and-forget).
+ */
+async function sendTelegramNotification(message: string, chatId: string): Promise<void> {
+  // @ts-ignore — Deno global
+  const token = Deno.env.get("TELEGRAM_BOT_TOKEN")
+  if (!token) throw new Error("TELEGRAM_BOT_TOKEN is not set")
+  if (!chatId) throw new Error("chatId is required")
+
+  const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      chat_id: chatId,
+      text: message,
+      parse_mode: "Markdown",
+      disable_web_page_preview: true,
+    }),
+  })
+
+  if (!res.ok) {
+    const detail = await res.text().catch(() => "")
+    throw new Error(`Telegram API error ${res.status}: ${detail}`)
+  }
+}
+
 function haversineMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const R = 6371000
   const toRad = (d: number) => (d * Math.PI) / 180
@@ -216,7 +245,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: menuItems, error: menuErr } = await supabase
       .from("menu_items")
-      .select("id, price, status, vendors:vendor_id(is_open)")
+      .select("id, name, price, status, vendors:vendor_id(is_open)")
       .in("id", menuItemIds)
 
     if (menuErr || !menuItems) {
@@ -302,6 +331,39 @@ Deno.serve(async (req: Request) => {
         { success: false, error: "Failed to save order items" },
         500,
       )
+    }
+
+    // ── Notify vendor on Telegram (fire-and-forget, non-blocking) ──
+    // @ts-ignore — Deno global
+    const vendorChatId = Deno.env.get("TELEGRAM_CHAT_ID") ?? ""
+    if (vendorChatId) {
+      const itemLines = items
+        .map((item) => {
+          const mi = menuMap.get(item.menuItemId)!
+          return `   • ${mi.name} x${item.quantity}`
+        })
+        .join("\n")
+      const formattedTotal = `${totalAmount.toLocaleString("vi-VN")}đ`
+      const shortOrderId = String(order.id).slice(0, 8)
+      const message =
+        `🚨 *ĐƠN HÀNG MỚI!* 🚨\n\n` +
+        `🧾 Mã đơn: #${shortOrderId}\n` +
+        `👤 Khách: ${name.trim()} - ${normalizedPhone}\n` +
+        `🪑 Bàn: ${tableNumber.trim()}\n` +
+        `🍽️ Món ăn:\n${itemLines}\n` +
+        (note?.trim() ? `📝 Ghi chú: ${note.trim()}\n` : "") +
+        `💰 Tổng tiền: *${formattedTotal}*`
+
+      // Run after the response is sent so checkout latency is unaffected.
+      // EdgeRuntime.waitUntil keeps the isolate alive until the fetch settles.
+      const notify = sendTelegramNotification(message, vendorChatId).catch((err) => {
+        console.error("Telegram notification failed:", err)
+      })
+      // @ts-ignore — EdgeRuntime global (Supabase Edge Functions)
+      if (typeof EdgeRuntime !== "undefined" && EdgeRuntime?.waitUntil) {
+        // @ts-ignore
+        EdgeRuntime.waitUntil(notify)
+      }
     }
 
     // ── Success ─────────────────────────────────────────────────
