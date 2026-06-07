@@ -43,6 +43,23 @@ supabase/functions/.env
 *.tsbuildinfo
 next-env.d.ts
 
-# Claude
-.windsurf
-.CLAUDE.md
+# AI assistant / agent artifacts
+.windsurf/
+.windsurfrules
+.cursor/
+.cursorrules
+.cursorignore
+.aider*
+.claude/
+CLAUDE.md
+claude.md
+.ai/
+.continue/
+
+# IDE / editor
+.idea/
+.vscode/
+*.iml
+
+# local SQL scratch / scripts (keep supabase/migrations tracked)
+execute_scripts.sql

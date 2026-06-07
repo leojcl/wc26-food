@@ -1,0 +1,53 @@
+# ─────────────────────────────────────────────
+# Root .gitignore (git root: D:\my_git\wc26-food)
+# Covers files that live OUTSIDE wc26-food-fe/
+# ─────────────────────────────────────────────
+
+# AI assistant / agent artifacts
+.windsurf/
+.windsurfrules
+.cursor/
+.cursorrules
+.cursorignore
+.aider*
+.claude/
+claude.md
+CLAUDE.md
+.ai/
+.continue/
+.github/copilot-instructions.md
+**/CLAUDE.md
+**/claude.md
+**/.cursorrules
+
+# IDE / editor
+.idea/
+.vscode/
+*.iml
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment / secrets (defense in depth — never commit)
+.env
+.env.*
+**/.env
+**/.env.*
+
+# Dependencies / build (defense in depth for subfolders)
+node_modules/
+.next/
+out/
+build/
+dist/
+coverage/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*

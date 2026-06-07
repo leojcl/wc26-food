@@ -108,8 +108,10 @@ No app download. No account creation. No waiting in line. Just scan, tap, and wa
 | **Auth** | Supabase Auth | Email/password login, JWT, `app_metadata` RBAC |
 | **Database** | Supabase PostgreSQL | RLS policies, relational schema |
 | **Realtime** | Supabase Realtime (WebSockets) | Instant new-order push to admin dashboard |
-| **Edge Functions** | Deno (Supabase) | Secure server-side order creation, QR scan tracking |
+| **Edge Functions** | Deno (Supabase) | `create-order`, `confirm-order`, `track-qr-scan` |
+| **Middleware** | Next.js `middleware.ts` | Edge route guard — session validation + role-based redirects |
 | **Server Actions** | Next.js `'use server'` | RBAC-protected mutations (vendors, menu, roles) |
+| **Notifications** | Telegram Bot API | Per-vendor order push from `create-order` via `EdgeRuntime.waitUntil` |
 | **Icons** | Lucide React | Consistent icon system |
 | **QR Generation** | `qrcode` (npm) + Canvas API | Branded QR image with football logo overlay |
 
@@ -167,13 +169,6 @@ No app download. No account creation. No waiting in line. Just scan, tap, and wa
       ├── clearCart()
       └── [Gọi Thêm Món] → back to /cafe/{slug}?table={n}
 ```
-![img.png](wc26-food-fe/public/docs/images/img.png)
-
-![img.png](wc26-food-fe/public/docs/images/img_1.png)
-
-![img.png](wc26-food-fe/public/docs/images/img_3.png)
-
-![img.png](wc26-food-fe/public/docs/images/img_2.png)
 
 ### 2. Admin / Vendor Dashboard Flow
 
@@ -302,10 +297,16 @@ npm install
 # Start Next.js dev server
 npm run dev
 
+# Apply database migrations (schema, RLS, roles, geo, vendor flags)
+npx supabase db push --project-ref <ref>
+
 # Deploy Edge Functions
 npx supabase functions deploy create-order --project-ref <ref>
+npx supabase functions deploy confirm-order --project-ref <ref>
 npx supabase functions deploy track-qr-scan --project-ref <ref>
 ```
+
+> **Edge Function secrets** (`supabase/functions/.env`, git-ignored): set `SUPABASE_SERVICE_ROLE_KEY`, `TELEGRAM_BOT_TOKEN`, and any per-vendor chat IDs used by `create-order`'s Telegram notifier.
 
 ---
 
@@ -357,35 +358,49 @@ The `toggleVendorIsOpen` Server Action illustrates the full security chain:
 
 ```
 wc26-food-fe/
+├── middleware.ts                   # Edge route guard: session + role-based redirects
+├── next.config.ts                  # Remote image patterns (Supabase storage)
 ├── app/
+│   ├── layout.tsx                  # Root layout: Geist font, no-zoom viewport, error recovery
 │   ├── page.tsx                    # Landing page
+│   ├── error.tsx / global-error.tsx# Error boundaries
 │   ├── login/page.tsx              # Supabase Auth login
 │   ├── cafe/[slug]/
-│   │   ├── page.tsx                # Customer menu
-│   │   ├── checkout/page.tsx       # Cart + order form
+│   │   ├── page.tsx                # Customer menu (anon RLS + qr-scan tracking)
+│   │   ├── checkout/page.tsx       # Cart + order form + geo-check
 │   │   └── success/page.tsx        # Order confirmation
-│   ├── matches/page.tsx            # WC 2026 fixture list
+│   ├── matches/page.tsx            # WC 2026 fixture list (+ floating cart)
 │   ├── admin/
-│   │   ├── page.tsx                # Order management dashboard
-│   │   ├── actions.ts              # Server Actions (RBAC-protected)
+│   │   ├── page.tsx                # Order dashboard (Realtime + RBAC scoping)
+│   │   ├── actions.ts              # Server Actions (RBAC-protected mutations)
 │   │   └── qr/page.tsx             # Café + QR code creation
-│   └── cafe-dashboard/page.tsx     # Café owner analytics
+│   ├── cafe-dashboard/page.tsx     # Café owner analytics
+│   └── test/page.tsx               # Dev connectivity probe
 ├── src/
 │   ├── components/
 │   │   ├── CartBar.tsx             # Floating cart CTA
 │   │   ├── MenuItemCard.tsx        # Product card with +/- controls
 │   │   ├── GeoCheckButton.tsx      # Geolocation-aware submit button
-│   │   └── admin/                  # FormInput, QRGenerator, UserRoleModal...
+│   │   ├── admin/                  # FormInput, SubmitButton, MenuItemForm,
+│   │   │                           #   QRGenerator, QRPreviewCard,
+│   │   │                           #   UserRoleModal, VendorFormModal
+│   │   └── matches/                # MatchCard, StatusBadge, TabSwitcher
 │   ├── lib/
 │   │   ├── supabaseClient.ts       # Browser client (@supabase/ssr)
 │   │   ├── supabaseServer.ts       # Server client (cookies)
 │   │   ├── supabaseAdmin.ts        # Service role client
+│   │   ├── getDistance.ts          # Haversine distance helper
 │   │   └── isOrderingOpen.ts       # Time-window check (22:00–12:00 VN)
+│   ├── data/matches.ts             # WC 2026 seed fixtures + Team/Match types
 │   ├── store/cartStore.ts          # Zustand + sessionStorage persistence
+│   ├── audio/                      # Notification sound asset
 │   └── types/index.ts              # Shared TypeScript interfaces
 └── supabase/
+    ├── config.toml                 # verify_jwt = false for all functions
+    ├── migrations/                 # RLS, timezone, geo, auth roles, vendor flags...
     └── functions/
-        ├── create-order/           # Main ordering logic (Deno)
+        ├── create-order/           # Main ordering logic + Telegram notify (Deno)
+        ├── confirm-order/          # Admin/vendor order confirmation (Deno)
         └── track-qr-scan/          # Analytics fire-and-forget (Deno)
 ```
 
