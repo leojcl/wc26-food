@@ -147,13 +147,13 @@ Deno.serve(async (req: Request) => {
     }
     // ── Ordering window: 22:00 – 06:00 Vietnam time (UTC+7) ────
     // TEMPORARILY DISABLED FOR TESTING — RESTORE BEFORE PRODUCTION
-    // const vtHour = (new Date().getUTCHours() + 7) % 24
-    // if (!(vtHour >= 22 || vtHour < 6)) {
-    //   return jsonResponse(
-    //       { success: false, error: "Vui lòng đặt món ăn vào khung giờ từ 10 giờ tối - 6 giờ sáng." },
-    //       403,
-    //   )
-    // }
+    const vtHour = (new Date().getUTCHours() + 7) % 24
+    if (!(vtHour >= 22 || vtHour < 6)) {
+      return jsonResponse(
+          { success: false, error: "Vui lòng đặt món ăn vào khung giờ từ 10 giờ tối - 6 giờ sáng." },
+          403,
+      )
+    }
 
     // ── Supabase service-role client ────────────────────────────
 
