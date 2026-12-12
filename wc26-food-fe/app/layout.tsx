@@ -43,35 +43,6 @@ export default function RootLayout({
           </div>
         </noscript>
         {children}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
-              window.addEventListener('error', function(e) {
-                console.error('[LOAD ERROR]', e.message, e.filename);
-                var root = document.getElementById('__next');
-                if (root && root.innerHTML.trim() === '') {
-                  root.innerHTML = '<div style="min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;font-family:system-ui">' +
-                    '<div style="font-size:48px;margin-bottom:16px">⚠️</div>' +
-                    '<h1 style="font-size:18px;font-weight:700;margin-bottom:8px">Trang chưa tải được</h1>' +
-                    '<p style="color:#666;font-size:13px;margin-bottom:16px">Lỗi: ' + e.message + '</p>' +
-                    '<button onclick="location.reload()" style="background:#16a34a;color:#fff;font-weight:600;padding:10px 20px;border-radius:10px;border:none;cursor:pointer">Tải lại</button>' +
-                    '</div>';
-                }
-              });
-              setTimeout(function() {
-                var root = document.getElementById('__next');
-                if (root && root.innerHTML.trim() === '') {
-                  root.innerHTML = '<div style="min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;font-family:system-ui">' +
-                    '<div style="font-size:48px;margin-bottom:16px">⏳</div>' +
-                    '<h1 style="font-size:18px;font-weight:700;margin-bottom:8px">Đang tải...</h1>' +
-                    '<p style="color:#666;font-size:13px;margin-bottom:16px">Nếu trang không hiện sau vài giây, nhấn Tải lại.</p>' +
-                    '<button onclick="location.reload()" style="background:#16a34a;color:#fff;font-weight:600;padding:10px 20px;border-radius:10px;border:none;cursor:pointer">Tải lại</button>' +
-                    '</div>';
-                }
-              }, 5000);
-            `,
-          }}
-        />
       </body>
     </html>
   );

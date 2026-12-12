@@ -39,7 +39,6 @@ function CafeMenuContent() {
     const { data: items, error: itemsError } = await supabase
       .from('menu_items')
       .select('*, vendors:vendor_id(is_open)')
-      //.eq('cafe_id', cafeData.id)
       .eq('status', 'ACTIVE');
 
     if (itemsError) {
@@ -78,7 +77,7 @@ function CafeMenuContent() {
       try {
         const { data: cafeData, error: cafeError } = await supabase
           .from('cafes')
-          .select('*')
+          .select('id, name, slug, location, lat, lng, created_at')
           .eq('slug', slug)
           .single();
 
@@ -124,12 +123,14 @@ function CafeMenuContent() {
     );
   }
 
-  const MARQUEE_ITEM = '⚽ Cần hỗ trợ, vui lòng gọi: 070 2634 352 🏆';
+  const supportPhone = process.env.NEXT_PUBLIC_SUPPORT_PHONE;
+  const MARQUEE_ITEM = `⚽ Cần hỗ trợ, vui lòng gọi: ${supportPhone} 🏆`;
   const MARQUEE_REPEAT = 8;
 
   return (
     <div className="flex flex-col min-h-dvh pb-24">
       {/* Support Marquee Banner */}
+      {supportPhone && (
       <div className="overflow-hidden bg-yellow-400 border-b-2 border-yellow-500 py-1.5 select-none">
         <div className="flex whitespace-nowrap animate-marquee">
           {Array.from({ length: MARQUEE_REPEAT }).map((_, i) => (
@@ -142,13 +143,14 @@ function CafeMenuContent() {
           ))}
         </div>
       </div>
+      )}
 
       {/* Header */}
       <div className="bg-gradient-to-br from-green-600 to-green-700 text-white px-5 pt-10 pb-6">
         <div className="max-w-lg mx-auto">
           <div className="flex items-center gap-1.5 text-green-100 text-xs font-medium mb-1">
             <span>⚽</span>
-            <span>Quán đối tác FIFA WC 2026</span>
+            <span>Quán đối tác mùa World Cup 2026</span>
           </div>
           <div className="flex items-center justify-between gap-3">
             <div>

@@ -67,6 +67,20 @@ export async function createVendor(input: CreateVendorInput): Promise<CreateVend
 
 // ── Menu Item ────────────────────────────────────────────────────────────────
 
+function isAllowedImageUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    const storage = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!);
+    return (
+      url.protocol === 'https:' &&
+      url.host === storage.host &&
+      url.pathname.startsWith('/storage/v1/object/public/')
+    );
+  } catch {
+    return false;
+  }
+}
+
 type MenuItemField = 'name' | 'price' | 'vendor_id';
 
 export interface CreateMenuItemState {
@@ -103,9 +117,15 @@ export async function createMenuItemAction(
   else if (!Number.isInteger(price)) fieldErrors.price = 'Giá phải là số nguyên (VND)';
 
   if (!vendor_id) fieldErrors.vendor_id = 'Vui lòng chọn vendor';
+  else if (!UUID_REGEX.test(vendor_id)) fieldErrors.vendor_id = 'Vendor không hợp lệ';
 
   if (Object.keys(fieldErrors).length > 0) {
     return { success: false, fieldErrors };
+  }
+
+  // next/image throws on hosts it does not know, which would break the menu for every customer
+  if (image_url && !isAllowedImageUrl(image_url)) {
+    return { success: false, error: 'Ảnh phải là URL công khai từ Supabase Storage của dự án.' };
   }
 
   try {

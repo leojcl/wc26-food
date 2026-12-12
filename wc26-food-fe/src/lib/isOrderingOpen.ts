@@ -1,6 +1,6 @@
 /**
  * Returns true if the current Vietnam time (UTC+7) is within the allowed
- * ordering window: 22:00 (10 PM) — 06:00 (noon) the following day.
+ * ordering window: 22:00 (10 PM) — 06:00 (6 AM) the following day.
  */
 export function isOrderingOpen(): boolean {
   const now = new Date();

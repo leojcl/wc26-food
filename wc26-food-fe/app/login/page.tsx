@@ -5,9 +5,17 @@ import { useSearchParams } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
 import { login } from './actions';
 
+// The URL carries a code, never display text, so a crafted link cannot put words on this page
+const ERROR_MESSAGES: Record<string, string> = {
+  invalid_credentials: 'Email hoặc mật khẩu không đúng',
+  no_role: 'Tài khoản chưa được cấp quyền. Liên hệ Admin.',
+  connection: 'Lỗi kết nối. Vui lòng thử lại.',
+};
+
 function LoginForm() {
   const searchParams = useSearchParams();
-  const error = searchParams.get('error');
+  const errorCode = searchParams.get('error');
+  const error = errorCode && Object.hasOwn(ERROR_MESSAGES, errorCode) ? ERROR_MESSAGES[errorCode] : null;
 
   return (
     <div className="min-h-dvh flex items-center justify-center bg-background px-4">

@@ -1,6 +1,6 @@
 'use client';
 
-import { MapPin, Clock } from 'lucide-react';
+import { Clock } from 'lucide-react';
 import StatusBadge from './StatusBadge';
 import type { Match } from '@/src/data/matches';
 

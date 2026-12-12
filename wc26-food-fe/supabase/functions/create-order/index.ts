@@ -8,7 +8,15 @@ const corsHeaders = {
 }
 
 const PHONE_REGEX = /^0[35789]\d{8}$/
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const RATE_LIMIT_SECONDS = 180
+const GEO_RADIUS_METERS = 200
+
+const isCoordinate = (value: unknown, max: number): value is number =>
+  typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= max
+
+const escapeHtml = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 
 interface OrderItemInput {
   menuItemId: string
@@ -38,7 +46,7 @@ function jsonResponse(
 
 /**
  * Reusable Telegram Bot notification helper.
- * Sends a Markdown-formatted message to a chat via the Telegram Bot API.
+ * Sends an HTML-formatted message (escape user input with escapeHtml) to a chat via the Telegram Bot API.
  * The bot token is read from the TELEGRAM_BOT_TOKEN environment variable.
  * Throws on failure — callers are responsible for catching (fire-and-forget).
  */
@@ -54,7 +62,7 @@ async function sendTelegramNotification(message: string, chatId: string): Promis
     body: JSON.stringify({
       chat_id: chatId,
       text: message,
-      parse_mode: "Markdown",
+      parse_mode: "HTML",
       disable_web_page_preview: true,
     }),
   })
@@ -94,6 +102,9 @@ Deno.serve(async (req: Request) => {
     const { name, phone, cafeId, tableNumber, items, note, lat, lng } = body
 
     // ── Validation ──────────────────────────────────────────────
+    if ([name, phone, cafeId, tableNumber, note].some((v) => v != null && typeof v !== "string")) {
+      return jsonResponse({ success: false, error: "Invalid field type" }, 400)
+    }
     const normalizedPhone = (phone ?? "").replace(/[\s\-]/g, "")
     if (!normalizedPhone) {
       return jsonResponse({ success: false, error: "phone is required" }, 400)
@@ -107,8 +118,8 @@ Deno.serve(async (req: Request) => {
     if (name.trim().length > 30) {
       return jsonResponse({ success: false, error: "name must be 30 characters or fewer" }, 400)
     }
-    if (!cafeId?.trim()) {
-      return jsonResponse({ success: false, error: "cafeId is required" }, 400)
+    if (!cafeId || !UUID_REGEX.test(cafeId)) {
+      return jsonResponse({ success: false, error: "A valid cafeId is required" }, 400)
     }
     if (!tableNumber?.trim()) {
       return jsonResponse({ success: false, error: "tableNumber is required" }, 400)
@@ -122,8 +133,11 @@ Deno.serve(async (req: Request) => {
     if (!Array.isArray(items) || items.length === 0) {
       return jsonResponse({ success: false, error: "items must not be empty" }, 400)
     }
+    if (items.length > 30) {
+      return jsonResponse({ success: false, error: "Too many items" }, 400)
+    }
     for (const item of items) {
-      if (!item.menuItemId || !Number.isInteger(item.quantity) || item.quantity <= 0) {
+      if (typeof item?.menuItemId !== "string" || !UUID_REGEX.test(item.menuItemId) || !Number.isInteger(item.quantity) || item.quantity <= 0) {
         return jsonResponse(
           { success: false, error: "Each item must have a valid menuItemId and quantity > 0" },
           400,
@@ -135,9 +149,6 @@ Deno.serve(async (req: Request) => {
           400,
         )
       }
-      if (items.length > 30) {
-        return jsonResponse({ success: false, error: "Too many items" }, 400)
-      }
     }
 
     const uniqueMenuItemIds = new Set(items.map((item) => item.menuItemId))
@@ -146,7 +157,6 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ success: false, error: "Duplicate menu items are not allowed" }, 400)
     }
     // ── Ordering window: 22:00 – 06:00 Vietnam time (UTC+7) ────
-    // TEMPORARILY DISABLED FOR TESTING — RESTORE BEFORE PRODUCTION
     const vtHour = (new Date().getUTCHours() + 7) % 24
     if (!(vtHour >= 22 || vtHour < 6)) {
       return jsonResponse(
@@ -175,15 +185,17 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ success: false, error: "Cafe not found" }, 404)
     }
 
-    // ── C2: Server-side geo validation (200m radius) ────────────
+    // ── Server-side geo validation ──────────────────────────────
+    // Coordinates are client-reported, so this deters remote orders; it is not proof of presence.
     if (cafe.lat !== null && cafe.lng !== null) {
-      if (typeof lat !== "number" || typeof lng !== "number") {
+      if (!isCoordinate(lat, 90) || !isCoordinate(lng, 180)) {
         return jsonResponse({ success: false, error: "Location required for this cafe" }, 400)
       }
       const distance = haversineMeters(lat, lng, cafe.lat, cafe.lng)
-      if (distance > 200) {
+      // Negated so that a NaN distance is rejected instead of slipping through
+      if (!(distance <= GEO_RADIUS_METERS)) {
         return jsonResponse(
-          { success: false, error: `You are ${Math.round(distance)}m from the cafe. Must be within 200m.` },
+          { success: false, error: `You are ${Math.round(distance)}m from the cafe. Must be within ${GEO_RADIUS_METERS}m.` },
           403,
         )
       }
@@ -222,12 +234,16 @@ Deno.serve(async (req: Request) => {
     }
 
     const cutoff = new Date(Date.now() - RATE_LIMIT_SECONDS * 1000).toISOString()
-    const { data: recentOrders } = await supabase
+    const { data: recentOrders, error: recentOrdersErr } = await supabase
         .from("orders")
         .select("id")
         .eq("customer_id", customerId)
         .gte("created_at", cutoff)
         .limit(1)
+    // Fail closed: an unreadable rate limit must not become no rate limit
+    if (recentOrdersErr) {
+      return jsonResponse({ success: false, error: "Internal server error" }, 500)
+    }
     if (recentOrders && recentOrders.length > 0) {
       return jsonResponse(
           { success: false, error: "Bạn vừa đặt món. Vui lòng đợi vài phút trước khi đặt tiếp nhé." },
@@ -355,20 +371,19 @@ Deno.serve(async (req: Request) => {
       const itemLines = items
         .map((item) => {
           const mi = menuMap.get(item.menuItemId)!
-          return `   • ${mi.name} x${item.quantity}`
+          return `   • ${escapeHtml(mi.name)} x${item.quantity}`
         })
         .join("\n")
       const formattedTotal = `${totalAmount.toLocaleString("vi-VN")}đ`
       const shortOrderId = String(order.id).slice(0, 8)
-      const esc = (s: string) => s.replace(/([_*[\]()~`>#+\-=|{}.!\\])/g, "\\$1")
       const message =
-        `🚨 *ĐƠN HÀNG MỚI!* 🚨\n\n` +
+        `🚨 <b>ĐƠN HÀNG MỚI!</b> 🚨\n\n` +
         `🧾 Mã đơn: #${shortOrderId}\n` +
-        `👤 Khách: ${esc(name.trim())} - ${normalizedPhone}\n` +
-        `🪑 Bàn: ${esc(tableNumber.trim())}\n` +
+        `👤 Khách: ${escapeHtml(name.trim())} - ${normalizedPhone}\n` +
+        `🪑 Bàn: ${escapeHtml(tableNumber.trim())}\n` +
         `🍽️ Món ăn:\n${itemLines}\n` +
-        (note?.trim() ? `📝 Ghi chú: ${esc(note.trim())}\n` : "") +
-        `💰 Tổng tiền: *${formattedTotal}*`
+        (note?.trim() ? `📝 Ghi chú: ${escapeHtml(note.trim())}\n` : "") +
+        `💰 Tổng tiền: <b>${formattedTotal}</b>`
 
       // Run after the response is sent so checkout latency is unaffected.
       // EdgeRuntime.waitUntil keeps the isolate alive until the fetch settles.

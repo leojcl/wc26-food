@@ -405,11 +405,6 @@ export default function AdminPage() {
           confirmed: prev.confirmed + 1,
         };
       });
-      // setStats((prev) => ({
-      //   revenue: prev.revenue + (orders.find((o) => o.id === orderId)?.total_amount ?? 0),
-      //   pending: prev.pending - 1,
-      //   confirmed: prev.confirmed + 1,
-      // }));
     }
 
     setConfirmingId(null);

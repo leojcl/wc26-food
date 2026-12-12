@@ -1,7 +1,6 @@
 'use client';
 
 export default function GlobalError({
-  error,
   reset,
 }: {
   error: Error & { digest?: string };
@@ -26,7 +25,7 @@ export default function GlobalError({
             Có lỗi xảy ra!
           </h1>
           <p style={{ color: '#666', fontSize: 14, marginBottom: 24 }}>
-            {error?.message || 'Vui lòng thử lại hoặc quét lại mã QR.'}
+            Vui lòng thử lại hoặc quét lại mã QR.
           </p>
           <button
             onClick={reset}
