@@ -13,13 +13,15 @@ export async function login(formData: FormData) {
     });
 
     if (error || !data.user) {
-      redirect('/login?error=' + encodeURIComponent('Email hoặc mật khẩu không đúng'));
+      redirect('/login?error=invalid_credentials');
     }
 
     const role = data.user.app_metadata?.role as string | undefined;
 
     if (!role) {
-      redirect('/login?error=' + encodeURIComponent('Tài khoản chưa được cấp quyền. Liên hệ Admin.'));
+      // Do not leave a live session behind for an account that has no access
+      await supabase.auth.signOut();
+      redirect('/login?error=no_role');
     }
 
     if (role === 'cafe_owner') redirect('/cafe-dashboard');
@@ -27,7 +29,7 @@ export async function login(formData: FormData) {
   } catch (err) {
     // redirect() throws internally — must re-throw so Next.js can handle it
     if ((err as { digest?: string })?.digest?.startsWith('NEXT_REDIRECT')) throw err;
-    redirect('/login?error=' + encodeURIComponent('Lỗi kết nối. Vui lòng thử lại.'));
+    redirect('/login?error=connection');
   }
 }
 

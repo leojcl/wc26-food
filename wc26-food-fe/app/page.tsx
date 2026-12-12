@@ -27,7 +27,7 @@ export default function Home() {
           </p>
         </div>
         <p className="text-green-200/60 text-xs mt-8">
-          Đối tác FIFA World Cup 2026™
+          Dự án độc lập, không liên kết với FIFA
         </p>
       </div>
     </div>

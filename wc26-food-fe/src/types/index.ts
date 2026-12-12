@@ -3,7 +3,6 @@ export interface Cafe {
   name: string;
   slug: string;
   location: string;
-  revenue_share: number;
   lat: number | null;
   lng: number | null;
   created_at: string;

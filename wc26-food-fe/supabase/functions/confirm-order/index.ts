@@ -92,13 +92,20 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ success: false, error: 'Order is not PENDING' }, 409);
     }
 
-    const { error: updateError } = await supabase
+    // Re-check the status in the UPDATE itself so concurrent requests confirm only once
+    const { data: updated, error: updateError } = await supabase
       .from('orders')
       .update({ status: 'CONFIRMED' })
-      .eq('id', orderId);
+      .eq('id', orderId)
+      .eq('status', 'PENDING')
+      .select('id');
 
     if (updateError) {
       return jsonResponse({ success: false, error: 'Failed to confirm order' }, 500);
+    }
+
+    if (!updated || updated.length === 0) {
+      return jsonResponse({ success: false, error: 'Order is not PENDING' }, 409);
     }
 
     return jsonResponse({ success: true, orderId });

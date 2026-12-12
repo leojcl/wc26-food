@@ -1,8 +1,3 @@
-# ─────────────────────────────────────────────
-# Root .gitignore (git root: D:\my_git\wc26-food)
-# Covers files that live OUTSIDE wc26-food-fe/
-# ─────────────────────────────────────────────
-
 # AI assistant / agent artifacts
 .windsurf/
 .windsurfrules
@@ -36,6 +31,16 @@ Thumbs.db
 .env.*
 **/.env
 **/.env.*
+!**/.env.example
+
+# Supabase CLI state (project ref, pooler URL)
+**/supabase/.temp/
+**/supabase/.branches/
+
+# Office documents do not belong in the repo
+*.docx
+*.xlsx
+*.pptx
 
 # Dependencies / build (defense in depth for subfolders)
 node_modules/

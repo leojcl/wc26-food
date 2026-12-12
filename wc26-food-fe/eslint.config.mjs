@@ -12,7 +12,15 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Deno code: checked by `deno check`, not by the Next.js rules
+    "supabase/functions/**",
   ]),
+  {
+    rules: {
+      // Client pages load data on mount; tracked as a warning until that moves server-side
+      "react-hooks/set-state-in-effect": "warn",
+    },
+  },
 ]);
 
 export default eslintConfig;

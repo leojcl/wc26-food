@@ -102,8 +102,6 @@ function CheckoutContent() {
 
       if (fnError) throw new Error(result?.error || fnError.message || 'Đặt hàng thất bại');
 
-      // const result = data as { success: boolean; orderId?: string; error?: string };
-
       if (!result?.success) {
         throw new Error(result?.error || 'Đặt hàng thất bại');
       }
@@ -257,7 +255,7 @@ function CheckoutContent() {
                 <textarea
                   id="note"
                   value={note}
-                  onChange={(e) => setNote(e.target.value)}
+                  onChange={(e) => setNote(e.target.value.slice(0, 200))}
                   placeholder="Yêu cầu đặc biệt, Không cay, không rau..."
                   rows={2}
                   className="w-full px-4 py-3 rounded-xl border border-border bg-surface text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent transition-colors resize-none"
